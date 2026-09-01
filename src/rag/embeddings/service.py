@@ -1,7 +1,9 @@
 from sentence_transformers import SentenceTransformer
 
+from .base import EmbeddingServiceBase
 
-class EmbeddingService:
+
+class EmbeddingService(EmbeddingServiceBase):
     _instance = None
     _model = None
 

@@ -3,9 +3,10 @@ import hashlib
 
 from docling.chunking import HybridChunker
 from ..utils.dataclasses import Document, Chunk
+from .base import ChunkerBase
 
 
-class Chunker:
+class Chunker(ChunkerBase):
     def __init__(self):
         self.chunker = HybridChunker()
 

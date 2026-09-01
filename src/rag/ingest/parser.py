@@ -7,8 +7,10 @@ from docling.document_converter import (
 from docling.datamodel.base_models import InputFormat
 from docling.datamodel.pipeline_options import PdfPipelineOptions
 
+from .base import ParserBase
 
-class DocumentParser:
+
+class DocumentParser(ParserBase):
     """Parses documents into Docling's document format."""
 
     def __init__(self):
