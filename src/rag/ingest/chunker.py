@@ -1,23 +1,8 @@
-from dataclasses import dataclass
-from uuid import UUID, uuid4
+from uuid import uuid4
+import hashlib
 
 from docling.chunking import HybridChunker
-
-
-@dataclass(slots=True)
-class Document:
-    id: UUID
-    filename: str
-
-
-@dataclass(slots=True)
-class Chunk:
-    id: UUID
-    document_id: UUID
-    text: str
-    page: int | None
-    section: str | None
-    heading: str | None
+from ..utils.dataclasses import Document, Chunk
 
 
 class Chunker:
@@ -43,17 +28,11 @@ class Chunker:
                     id=uuid4(),
                     document_id=document.id,
                     text=chunk.text,
+                    file=document.filename,
                     page=page,
-                    section=(
-                        " > ".join(headings)
-                        if headings
-                        else None
-                    ),
-                    heading=(
-                        headings[-1]
-                        if headings
-                        else None
-                    ),
+                    section=(" > ".join(headings) if headings else None),
+                    heading=(headings[-1] if headings else None),
+                    hash=hashlib.sha256(chunk.text.encode("utf-8")).hexdigest(),
                 )
             )
 
