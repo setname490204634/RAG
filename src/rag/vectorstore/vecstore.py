@@ -1,12 +1,13 @@
 from typing import Iterable, List
 
 from ..utils.dataclasses import Document, Chunk
+from .base import VectorStoreBase
 
 from qdrant_client import QdrantClient
 from qdrant_client.http import models as rest
 
 
-class VectorStore:
+class VectorStore(VectorStoreBase):
     def __init__(self):
         pass
 
@@ -87,4 +88,12 @@ class QdrantVectorStore(VectorStore):
     def delete_document(self, doc_hash: str):
         flt = rest.Filter(must=[rest.FieldCondition(key="hash", match=rest.MatchValue(value=doc_hash))])
         self.client.delete(collection_name=self.collection_name, filter=flt)
+
+    def has_document(self, doc_hash: str) -> bool:
+        try:
+            flt = rest.Filter(must=[rest.FieldCondition(key="hash", match=rest.MatchValue(value=doc_hash))])
+            cnt = self.client.count(collection_name=self.collection_name, filter=flt)
+            return cnt.count > 0 if hasattr(cnt, "count") else bool(cnt)
+        except Exception:
+            return False
 
