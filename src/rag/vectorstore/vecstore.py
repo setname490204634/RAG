@@ -60,6 +60,7 @@ class QdrantVectorStore(VectorStore):
 
         for chunk, vec in zip(chunks, vectors):
             payload = {
+                "text": chunk.text,
                 "file": chunk.file,
                 "page": chunk.page,
                 "heading": chunk.heading,
