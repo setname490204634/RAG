@@ -67,3 +67,4 @@ class SearchPipeline(SearchBase):
 
 # Short alias for callers that do not need to distinguish the implementation.
 Search = SearchPipeline
+SearchService = SearchPipeline

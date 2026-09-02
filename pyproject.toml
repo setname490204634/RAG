@@ -10,7 +10,8 @@ readme = "README.md"
 requires-python = ">=3.12"
 authors = [{ name = "Jakub Simek" }]
 dependencies = [
-	"qdrant-client>=1.8.0"
+	"qdrant-client>=1.8.0",
+	"fastmcp>=2.0.0"
 ]
 
 [project.optional-dependencies]
