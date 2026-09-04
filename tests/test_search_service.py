@@ -1,5 +1,5 @@
-from rag.search import SearchPipeline, SearchService
-from rag.mcp.server import search_documents
+from src.rag.search import SearchPipeline, SearchService
+from src.rag.mcp.server import search_documents
 
 
 def test_search_service_alias():
@@ -23,7 +23,7 @@ def test_search_documents_returns_expected_fields(monkeypatch):
                 }
             ]
 
-    import rag.mcp.server as server_module
+    import src.rag.mcp.server as server_module
 
     monkeypatch.setattr(server_module, "search_service", DummyService())
 
@@ -47,7 +47,7 @@ def test_reranker_truncates_long_input_text():
             assert all(len(text) <= 1600 for text in texts)
             return [0.5 for _ in texts]
 
-    from rag.search.reranker import RerankerService
+    from src.rag.search.reranker import RerankerService
 
     service = RerankerService.__new__(RerankerService)
     service.model = DummyModel()

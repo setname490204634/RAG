@@ -11,7 +11,7 @@ class VectorStore(VectorStoreBase):
     def __init__(self):
         pass
 
-    def create_collection(self):
+    def create_collection(self, recreate: bool = False):
         raise NotImplementedError()
 
     def upsert(self, chunks: list[Chunk], vectors: list[list[float]]):
@@ -21,6 +21,9 @@ class VectorStore(VectorStoreBase):
         raise NotImplementedError()
 
     def delete_document(self, doc_hash: str):
+        raise NotImplementedError()
+
+    def has_document(self, doc_hash: str) -> bool:
         raise NotImplementedError()
 
 
