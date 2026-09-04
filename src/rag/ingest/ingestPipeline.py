@@ -24,7 +24,7 @@ class IngestPipeline:
         store: VectorStoreBase | None = None,
         qdrant_url: str | None = None,
         collection_name: str = "rag",
-        vector_size: int = 768,
+        vector_size: int = 1024,
     ):
         # allow passing base-class implementations for testability and flexibility
         self.parser: ParserBase = parser or DocumentParser()

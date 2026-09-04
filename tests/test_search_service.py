@@ -38,3 +38,23 @@ def test_search_documents_returns_expected_fields(monkeypatch):
             "score": 0.91,
         }
     ]
+
+
+def test_reranker_truncates_long_input_text():
+    class DummyModel:
+        def predict(self, pairs):
+            texts = [text for _, text in pairs]
+            assert all(len(text) <= 1600 for text in texts)
+            return [0.5 for _ in texts]
+
+    from rag.search.reranker import RerankerService
+
+    service = RerankerService.__new__(RerankerService)
+    service.model = DummyModel()
+
+    long_text = "A" * 5000
+    results = service.rerank("query", [{"text": long_text}])
+
+    assert len(results) == 1
+    assert len(results[0]["text"]) == 5000
+    assert results[0]["rerank_score"] == 0.5

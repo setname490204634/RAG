@@ -1,19 +1,73 @@
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 from uuid import uuid4
 
+from rag.ingest.chunker import Chunker, Document
+from rag.ingest.ingestPipeline import IngestPipeline
 from rag.ingest.parser import DocumentParser
-from rag.ingest.chunker import Document, Chunker
-
+from rag.mcp.server import mcp
+from rag.search import SearchService
 
 DOCUMENTS_DIR = Path("./documents")
+QDRANT_URL = "http://localhost:6333"
 
 
-def main():
+def start_qdrant() -> bool:
+    for command in (
+        ["docker", "compose", "up", "-d", "qdrant"],
+        ["docker-compose", "up", "-d", "qdrant"],
+    ):
+        try:
+            result = subprocess.run(command, check=False, capture_output=True, text=True)
+        except FileNotFoundError:
+            continue
+
+        if result.returncode == 0:
+            try:
+                with urllib.request.urlopen(f"{QDRANT_URL}/collections", timeout=4):
+                    return True
+            except (urllib.error.URLError, OSError):
+                continue
+
+    return False
+
+
+def ensure_qdrant_running() -> bool:
+    try:
+        with urllib.request.urlopen(f"{QDRANT_URL}/collections", timeout=2):
+            return True
+    except (urllib.error.URLError, OSError):
+        pass
+
+    if start_qdrant():
+        return True
+
+    print(
+        "Qdrant is not running on localhost:6333. "
+        "Start it locally with: docker compose up -d qdrant\n"
+        "or: docker-compose up -d qdrant"
+    )
+    return False
+
+
+def load_documents(documents_dir: Path = DOCUMENTS_DIR) -> list[dict[str, object]]:
+    """Load and print all documents from the configured documents directory."""
     parser = DocumentParser()
     chunker = Chunker()
+    summary: list[dict[str, object]] = []
 
-    for file_path in DOCUMENTS_DIR.iterdir():
+    if not documents_dir.exists():
+        print(f"Documents directory does not exist: {documents_dir}")
+        return summary
 
+    for file_path in sorted(documents_dir.iterdir()):
         if not file_path.is_file():
             continue
 
@@ -28,11 +82,7 @@ def main():
 
         try:
             doc = parser.parseDocument(str(file_path))
-
-            chunks = chunker.chunk_doc(
-                dl_doc=doc,
-                document=document,
-            )
+            chunks = chunker.chunk_doc(dl_doc=doc, document=document)
 
             print(f"Document ID: {document.id}")
             print(f"Chunks: {len(chunks)}")
@@ -47,9 +97,162 @@ def main():
                 print("-" * 100)
                 print(chunk.text)
 
-        except Exception as e:
-            print(f"ERROR processing {file_path.name}: {e}")
+            summary.append({"file": file_path.name, "chunks": len(chunks)})
+        except Exception as exc:  # pragma: no cover - CLI output path
+            print(f"ERROR processing {file_path.name}: {exc}")
+            summary.append({"file": file_path.name, "error": str(exc)})
+
+    return summary
+
+
+def search_command(query: str, limit: int = 5) -> None:
+    if not ensure_qdrant_running():
+        raise SystemExit(1)
+
+    service = SearchService()
+    results = service.search(query=query, limit=limit)
+
+    for item in results:
+        metadata = item.get("metadata") or {}
+        payload = {
+            "text": item.get("text", ""),
+            "source": metadata.get("file") or metadata.get("source") or "",
+            "page": metadata.get("page"),
+            "heading": metadata.get("heading"),
+            "score": item.get("rerank_score", item.get("score")),
+        }
+        print(json.dumps(payload, ensure_ascii=False))
+
+
+def load_command(path: str | None = None) -> None:
+    if not ensure_qdrant_running():
+        raise SystemExit(1)
+
+    pipeline = IngestPipeline()
+
+    target = Path(path) if path else DOCUMENTS_DIR
+
+    if target.is_file():
+        print(f"Indexing file: {target}")
+        result = pipeline.ingest_file(str(target))
+        print(json.dumps(result, ensure_ascii=False))
+        return
+
+    if not target.exists():
+        raise FileNotFoundError(f"Path does not exist: {target}")
+
+    files = sorted([p for p in target.iterdir() if p.is_file()])
+    if not files:
+        print(f"No files found in: {target}")
+        return
+
+    print(f"Indexing {len(files)} files from: {target}")
+    for file_path in files:
+        result = pipeline.ingest_file(str(file_path))
+        print(f"{file_path.name}: {json.dumps(result, ensure_ascii=False)}")
+
+
+def start_command() -> None:
+    if start_qdrant():
+        print("Qdrant started successfully.")
+    else:
+        print("Unable to start Qdrant automatically. Try running: docker compose up -d qdrant")
+
+
+def reset_command(path: str | None = None) -> None:
+    if not ensure_qdrant_running():
+        raise SystemExit(1)
+
+    store = IngestPipeline().store
+    try:
+        store.client.delete_collection(store.collection_name)
+        print(f"Deleted collection: {store.collection_name}")
+    except Exception as exc:
+        print(f"Could not delete collection {store.collection_name}: {exc}")
+
+    store.create_collection(recreate=True)
+    print(f"Recreated collection: {store.collection_name}")
+
+    if path:
+        load_command(path=path)
+    else:
+        load_command(path=str(DOCUMENTS_DIR))
+
+
+def serve_command() -> None:
+    if not ensure_qdrant_running():
+        raise SystemExit(1)
+
+    print("Starting RAG MCP server...")
+    mcp.run()
+
+
+def watch_command(interval: float = 5.0) -> None:
+    print(f"Watching documents in {DOCUMENTS_DIR} (interval: {interval}s)")
+    try:
+        while True:
+            print(f"\n[{time.strftime('%H:%M:%S')}] reloading documents")
+            load_documents()
+            time.sleep(interval)
+    except KeyboardInterrupt:
+        print("\nStopping watch mode.")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="Simple CLI for the local RAG project.")
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    search_parser = subparsers.add_parser("search", help="Search indexed documents")
+    search_parser.add_argument("query", help="Search query")
+    search_parser.add_argument("--limit", type=int, default=5, help="Maximum number of results")
+
+    load_parser = subparsers.add_parser("load", help="Load all documents into the vector store")
+    load_parser.add_argument("path", nargs="?", default=str(DOCUMENTS_DIR), help="File or folder to load")
+
+    reset_parser = subparsers.add_parser("reset", help="Delete and recreate the vector collection, then reload documents")
+    reset_parser.add_argument("path", nargs="?", default=str(DOCUMENTS_DIR), help="File or folder to load after reset")
+
+    subparsers.add_parser("start", help="Start the local Qdrant service")
+
+    subparsers.add_parser("serve", help="Start the FastMCP server")
+
+    watch_parser = subparsers.add_parser("watch", help="Reload document chunks on a loop")
+    watch_parser.add_argument("--interval", type=float, default=5.0, help="Reload interval in seconds")
+
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+
+    if args.command == "search":
+        search_command(args.query, limit=args.limit)
+        return 0
+
+    if args.command == "load":
+        load_command(path=args.path)
+        return 0
+
+    if args.command == "reset":
+        reset_command(path=args.path)
+        return 0
+
+    if args.command == "start":
+        start_command()
+        return 0
+
+    if args.command == "serve":
+        serve_command()
+        return 0
+
+    if args.command == "watch":
+        watch_command(interval=args.interval)
+        return 0
+
+    parser.error(f"Unknown command: {args.command}")
+    return 2
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

@@ -25,7 +25,7 @@ class VectorStore(VectorStoreBase):
 
 
 class QdrantVectorStore(VectorStore):
-    def __init__(self, url: str = "http://localhost:6333", api_key: str | None = None, collection_name: str = "rag", vector_size: int = 768, distance: str = "cosine"):
+    def __init__(self, url: str = "http://localhost:6333", api_key: str | None = None, collection_name: str = "rag", vector_size: int = 1024, distance: str = "cosine"):
         self.client = QdrantClient(url=url, api_key=api_key)
         self.collection_name = collection_name
         self.vector_size = vector_size
@@ -42,6 +42,15 @@ class QdrantVectorStore(VectorStore):
 
     def create_collection(self, recreate: bool = False):
         params = rest.VectorParams(size=self.vector_size, distance=self.distance)
+
+        try:
+            existing = self.client.get_collection(self.collection_name)
+            if existing and existing.vectors is not None and getattr(existing.vectors, "size", None) != self.vector_size:
+                self.client.delete_collection(self.collection_name)
+                recreate = True
+        except Exception:
+            pass
+
         if recreate:
             self.client.recreate_collection(collection_name=self.collection_name, vectors_config=params)
             return
@@ -74,10 +83,16 @@ class QdrantVectorStore(VectorStore):
         self.client.upsert(collection_name=self.collection_name, points=points)
 
     def search(self, query_vec: List[float], limit: int = 10):
-        results = self.client.search(collection_name=self.collection_name, query_vector=query_vec, limit=limit, with_payload=True)
+        results = self.client.query_points(
+            collection_name=self.collection_name,
+            query=query_vec,
+            limit=limit,
+            with_payload=True,
+            with_vectors=False,
+        )
 
         out = []
-        for hit in results:
+        for hit in results.points:
             out.append({
                 "id": hit.id,
                 "score": hit.score,
