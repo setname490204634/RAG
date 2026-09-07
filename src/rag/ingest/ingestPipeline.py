@@ -23,16 +23,26 @@ class IngestPipeline:
         embedder: EmbeddingServiceBase | None = None,
         store: VectorStoreBase | None = None,
         qdrant_url: str | None = None,
-        collection_name: str = "rag",
-        vector_size: int = 1024,
+        collection_name: str | None = None,
+        vector_size: int | None = None,
     ):
+        from ..config import get_runtime_config
+
+        config = get_runtime_config()
+        qdrant_cfg = config.get("qdrant", {})
+        ingest_cfg = config.get("ingest", {})
+
         # allow passing base-class implementations for testability and flexibility
         self.parser: ParserBase = parser or DocumentParser()
         self.chunker: ChunkerBase = chunker or Chunker()
         self.embedder: EmbeddingServiceBase = embedder or EmbeddingService()
 
         if store is None:
-            self.store: VectorStoreBase = QdrantVectorStore(url=qdrant_url or "http://localhost:6333", collection_name=collection_name, vector_size=vector_size)
+            self.store: VectorStoreBase = QdrantVectorStore(
+                url=qdrant_url or qdrant_cfg.get("url") or "http://localhost:6333",
+                collection_name=collection_name or ingest_cfg.get("collection_name") or qdrant_cfg.get("collection_name") or "rag",
+                vector_size=vector_size if vector_size is not None else qdrant_cfg.get("vector_size") or 1024,
+            )
             self.store.create_collection()
         else:
             self.store = store

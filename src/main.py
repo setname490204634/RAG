@@ -9,14 +9,16 @@ import urllib.request
 from pathlib import Path
 from uuid import uuid4
 
+from rag.config import get_runtime_config, set_runtime_profile
 from rag.ingest.chunker import Chunker, Document
 from rag.ingest.ingestPipeline import IngestPipeline
 from rag.ingest.parser import DocumentParser
 from rag.mcp.server import mcp
 from rag.search import SearchService
 
-DOCUMENTS_DIR = Path("./documents")
-QDRANT_URL = "http://localhost:6333"
+_runtime = get_runtime_config()
+DOCUMENTS_DIR = Path(_runtime["documents_dir"])
+QDRANT_URL = _runtime["qdrant"]["url"]
 
 
 def start_qdrant() -> bool:
@@ -109,6 +111,10 @@ def search_command(query: str, limit: int = 5) -> None:
     if not ensure_qdrant_running():
         raise SystemExit(1)
 
+    # Ensure the configured collection exists before query-time access.
+    store = IngestPipeline().store
+    store.create_collection()
+
     service = SearchService()
     results = service.search(query=query, limit=limit)
 
@@ -200,6 +206,7 @@ def watch_command(interval: float = 5.0) -> None:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Simple CLI for the local RAG project.")
+    parser.add_argument("--profile", choices=sorted(get_runtime_config()["profiles"]) if "profiles" in get_runtime_config() else ["local"], default=None, help="Configuration profile to use")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     search_parser = subparsers.add_parser("search", help="Search indexed documents")
@@ -225,6 +232,13 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+
+    if args.profile:
+        set_runtime_profile(args.profile)
+        global DOCUMENTS_DIR, QDRANT_URL
+        runtime = get_runtime_config(args.profile)
+        DOCUMENTS_DIR = Path(runtime["documents_dir"])
+        QDRANT_URL = runtime["qdrant"]["url"]
 
     if args.command == "search":
         search_command(args.query, limit=args.limit)

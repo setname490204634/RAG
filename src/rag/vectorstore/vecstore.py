@@ -1,5 +1,6 @@
 from typing import Iterable, List
 
+from ..config import get_runtime_config
 from ..utils.dataclasses import Document, Chunk
 from .base import VectorStoreBase
 
@@ -28,11 +29,15 @@ class VectorStore(VectorStoreBase):
 
 
 class QdrantVectorStore(VectorStore):
-    def __init__(self, url: str = "http://localhost:6333", api_key: str | None = None, collection_name: str = "rag", vector_size: int = 1024, distance: str = "cosine"):
-        self.client = QdrantClient(url=url, api_key=api_key)
-        self.collection_name = collection_name
-        self.vector_size = vector_size
-        self.distance = self._parse_distance(distance)
+    def __init__(self, url: str | None = None, api_key: str | None = None, collection_name: str | None = None, vector_size: int | None = None, distance: str | None = None):
+        config = get_runtime_config()
+        qdrant_cfg = config.get("qdrant", {})
+
+        self.client = QdrantClient(url=url or qdrant_cfg.get("url") or "http://localhost:6333", api_key=api_key or qdrant_cfg.get("api_key"))
+        self.collection_name = collection_name or qdrant_cfg.get("collection_name") or "rag"
+        self.vector_size = vector_size if vector_size is not None else qdrant_cfg.get("vector_size") or 1024
+        self.distance = self._parse_distance(distance or qdrant_cfg.get("distance") or "cosine")
+        self.create_collection()
 
     @staticmethod
     def _parse_distance(distance: str):
