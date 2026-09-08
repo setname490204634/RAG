@@ -130,6 +130,16 @@ def search_command(query: str, limit: int = 5) -> None:
         print(json.dumps(payload, ensure_ascii=False))
 
 
+def agentic_command(query: str) -> None:
+    if not ensure_qdrant_running():
+        raise SystemExit(1)
+
+    from rag.agentic_search import AgenticChat
+
+    result = AgenticChat().ask(query)
+    print(result.answer)
+
+
 def load_command(path: str | None = None) -> None:
     if not ensure_qdrant_running():
         raise SystemExit(1)
@@ -213,6 +223,9 @@ def build_parser() -> argparse.ArgumentParser:
     search_parser.add_argument("query", help="Search query")
     search_parser.add_argument("--limit", type=int, default=5, help="Maximum number of results")
 
+    agentic_parser = subparsers.add_parser("agentic", help="Run Agentic Search with planning and claim verification")
+    agentic_parser.add_argument("query", help="Question for Agentic Search")
+
     load_parser = subparsers.add_parser("load", help="Load all documents into the vector store")
     load_parser.add_argument("path", nargs="?", default=str(DOCUMENTS_DIR), help="File or folder to load")
 
@@ -242,6 +255,10 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "search":
         search_command(args.query, limit=args.limit)
+        return 0
+
+    if args.command == "agentic":
+        agentic_command(args.query)
         return 0
 
     if args.command == "load":

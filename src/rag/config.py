@@ -5,6 +5,8 @@ import os
 from pathlib import Path
 from typing import Any
 
+DEBUG = True
+
 _DEFAULT_CONFIG = {
     "default_profile": "local",
     "profiles": {
@@ -25,6 +27,15 @@ _DEFAULT_CONFIG = {
                 "max_input_chars": 1600,
             },
             "ingest": {"collection_name": "rag-local"},
+            "debug": {
+                "enabled": DEBUG,
+                "groups": {
+                    "agentic": True,
+                    "retrieval": True,
+                    "llm": True,
+                    "serialization": True,
+                },
+            },
         }
     },
 }

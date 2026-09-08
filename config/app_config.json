@@ -24,6 +24,15 @@
       },
       "ingest": {
         "collection_name": "rag-local"
+      },
+      "debug": {
+        "enabled": true,
+        "groups": {
+          "agentic": true,
+          "retrieval": true,
+          "llm": true,
+          "serialization": true
+        }
       }
     },
     "docker": {
@@ -49,6 +58,15 @@
       },
       "ingest": {
         "collection_name": "rag-docker"
+      },
+      "debug": {
+        "enabled": false,
+        "groups": {
+          "agentic": false,
+          "retrieval": false,
+          "llm": false,
+          "serialization": false
+        }
       }
     },
     "development": {
@@ -74,6 +92,15 @@
       },
       "ingest": {
         "collection_name": "rag-dev"
+      },
+      "debug": {
+        "enabled": true,
+        "groups": {
+          "agentic": true,
+          "retrieval": true,
+          "llm": true,
+          "serialization": true
+        }
       }
     }
   }
