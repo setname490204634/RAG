@@ -262,6 +262,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "load":
+        print("load")
         load_command(path=args.path)
         return 0
 

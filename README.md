@@ -99,7 +99,7 @@ This provides better reliability and traceability because every important claim 
 
 ## Architecture
 
-The system uses a single local Qwen model for the different reasoning roles, with different prompts for each role. Retrieval remains handled by the specialized RAG components.
+The system uses a single local Qwen model (Qwen3-8B-GGUF) for the different reasoning roles, with different prompts for each role. Retrieval remains handled by the specialized RAG components.
 
 ```text
                  Local Qwen
