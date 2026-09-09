@@ -140,6 +140,37 @@ def agentic_command(query: str) -> None:
     print(result.answer)
 
 
+def chat_command() -> None:
+    if not ensure_qdrant_running():
+        raise SystemExit(1)
+
+    from rag.agentic_search import AgenticChat
+    from rag.agentic_search.models import ChatMessage
+
+    chat = AgenticChat()
+    conversation: list[ChatMessage] = []
+    print("Starting agentic chat. Type 'exit' or 'quit' to stop.")
+
+    try:
+        while True:
+            question = input("You: ").strip()
+            if not question:
+                continue
+            if question.lower() in {"exit", "quit"}:
+                break
+
+            result = chat.ask(question, conversation=conversation)
+            print(f"Assistant: {result.answer}")
+            conversation.extend(
+                [
+                    ChatMessage(role="user", content=question),
+                    ChatMessage(role="assistant", content=result.answer),
+                ]
+            )
+    except (EOFError, KeyboardInterrupt):
+        print("\nStopping chat.")
+
+
 def load_command(path: str | None = None) -> None:
     if not ensure_qdrant_running():
         raise SystemExit(1)
@@ -226,6 +257,8 @@ def build_parser() -> argparse.ArgumentParser:
     agentic_parser = subparsers.add_parser("agentic", help="Run Agentic Search with planning and claim verification")
     agentic_parser.add_argument("query", help="Question for Agentic Search")
 
+    subparsers.add_parser("chat", help="Start a continuous agentic chat")
+
     load_parser = subparsers.add_parser("load", help="Load all documents into the vector store")
     load_parser.add_argument("path", nargs="?", default=str(DOCUMENTS_DIR), help="File or folder to load")
 
@@ -259,6 +292,10 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "agentic":
         agentic_command(args.query)
+        return 0
+
+    if args.command == "chat":
+        chat_command()
         return 0
 
     if args.command == "load":

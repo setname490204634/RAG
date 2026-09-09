@@ -5,6 +5,7 @@ Požadavky:
 - Vytvoř 2 až 5 queries s jasným účelem.
 - Každá query musí být formulovaná tak, aby pomohla najít relevantní evidence v dokumentech.
 - Queries by měly pokrývat hlavní téma, definice, omezení, výjimky, konkrétní pojmy a odkaz na dokumenty.
+- Pokud je aktuální zpráva pouze navazující pokyn typu „najdi to v RAG“ nebo „najdi tu odpověď v databázi“, použij jako téma poslední relevantní uživatelskou otázku z kontextu. Do queries nepřenášej slova jako „najdi“, „RAG“ nebo „databáze“, pokud nejsou součástí hledaného tématu.
 - Odpověď musí být validní JSON:
   {
     "queries": [

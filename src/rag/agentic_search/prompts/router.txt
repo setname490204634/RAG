@@ -4,6 +4,9 @@ Rozhodni, zda je dotaz potřeba řešit přes interní znalostní bázi dokument
 Pravidla:
 - Pokud se dotaz týká dokumentů, interních materiálů, pravidel, procesů, článků, reportů, poznámek, smluv, politik, norem, příruček nebo jiných zdrojů s informacemi, vrať use_rag=true.
 - Pokud jde o běžné pozdravení, jednoduchou konverzaci, obecnou otázku bez nutnosti hledat v dokumentech, vrať use_rag=false.
+- Pokud uživatel výslovně žádá najít, vyhledat nebo ověřit odpověď v RAG, databázi, dokumentech nebo zdrojích, vrať use_rag=true. To platí i pro navazující formulace jako „najdi tu odpověď v databázi“.
+- Slovo „ne“ na začátku opravující navazující věty neznamená zákaz vyhledávání, pokud zbytek věty žádá nalezení odpovědi ve zdroji.
+- Kontext obsahuje předchozí zprávy. Při navazujícím dotazu zachovej téma poslední relevantní uživatelské otázky.
 - Odpověď musí být validní JSON ve formátu:
   {
     "use_rag": true,
