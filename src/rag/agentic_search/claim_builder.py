@@ -16,7 +16,7 @@ class ClaimBuilder:
         if not evidence:
             return []
 
-        prompt = load_prompt("claim_builder") + "\n\n" + "Otázka uživatele:\n" + question + "\n\n" + "Evidence:\n" + "\n".join(
+        prompt = load_prompt("claim_builder") + "\n\n" + "User question:\n" + question + "\n\n" + "Evidence:\n" + "\n".join(
             f"[{item.id}] {item.text} | filename={item.filename} | page={item.page} | section={item.section}"
             for item in evidence[:20]
         )

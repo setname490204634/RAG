@@ -9,6 +9,11 @@ class RAGDecision(str, Enum):
     RAG = "RAG"
 
 
+class VerificationDecision(str, Enum):
+    VERIFY = "VERIFY"
+    DIRECT = "DIRECT"
+
+
 class VerificationStatus(str, Enum):
     SUPPORTED = "SUPPORTED"
     CONTRADICTED = "CONTRADICTED"
@@ -32,6 +37,8 @@ class ChatMessage:
 class ResearchRequest:
     question: str
     conversation: list[ChatMessage] = field(default_factory=list)
+    useRAG: bool | None = None
+    verifyRAG: bool | None = None
 
 
 @dataclass(slots=True)
@@ -93,6 +100,7 @@ class ResearchResult:
     verified_claims: list[VerifiedClaim] = field(default_factory=list)
     final_answer: str = ""
     final_answer_details: FinalAnswer | None = None
+    verify_rag: bool = False
 
 
 @dataclass(slots=True)
@@ -109,3 +117,11 @@ class RouterDecision:
     reason: str
     confidence: float
     decision: RAGDecision = RAGDecision.RAG
+
+
+@dataclass(slots=True)
+class VerificationRouterDecision:
+    verify_rag: bool
+    reason: str
+    confidence: float
+    decision: VerificationDecision = VerificationDecision.VERIFY

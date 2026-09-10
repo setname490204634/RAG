@@ -130,17 +130,17 @@ def search_command(query: str, limit: int = 5) -> None:
         print(json.dumps(payload, ensure_ascii=False))
 
 
-def agentic_command(query: str) -> None:
+def agentic_command(query: str, useRAG: bool | None = None, verifyRAG: bool | None = None) -> None:
     if not ensure_qdrant_running():
         raise SystemExit(1)
 
     from rag.agentic_search import AgenticChat
 
-    result = AgenticChat().ask(query)
+    result = AgenticChat().ask(query, useRAG=useRAG, verifyRAG=verifyRAG)
     print(result.answer)
 
 
-def chat_command() -> None:
+def chat_command(useRAG: bool | None = None, verifyRAG: bool | None = None) -> None:
     if not ensure_qdrant_running():
         raise SystemExit(1)
 
@@ -159,7 +159,7 @@ def chat_command() -> None:
             if question.lower() in {"exit", "quit"}:
                 break
 
-            result = chat.ask(question, conversation=conversation)
+            result = chat.ask(question, conversation=conversation, useRAG=useRAG, verifyRAG=verifyRAG)
             print(f"Assistant: {result.answer}")
             conversation.extend(
                 [
@@ -256,8 +256,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     agentic_parser = subparsers.add_parser("agentic", help="Run Agentic Search with planning and claim verification")
     agentic_parser.add_argument("query", help="Question for Agentic Search")
+    agentic_parser.add_argument("--useRAG", action=argparse.BooleanOptionalAction, default=None)
+    agentic_parser.add_argument("--verifyRAG", action=argparse.BooleanOptionalAction, default=None)
 
-    subparsers.add_parser("chat", help="Start a continuous agentic chat")
+    chat_parser = subparsers.add_parser("chat", help="Start a continuous agentic chat")
+    chat_parser.add_argument("--useRAG", action=argparse.BooleanOptionalAction, default=None)
+    chat_parser.add_argument("--verifyRAG", action=argparse.BooleanOptionalAction, default=None)
 
     load_parser = subparsers.add_parser("load", help="Load all documents into the vector store")
     load_parser.add_argument("path", nargs="?", default=str(DOCUMENTS_DIR), help="File or folder to load")
@@ -291,11 +295,11 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "agentic":
-        agentic_command(args.query)
+        agentic_command(args.query, useRAG=args.useRAG, verifyRAG=args.verifyRAG)
         return 0
 
     if args.command == "chat":
-        chat_command()
+        chat_command(useRAG=args.useRAG, verifyRAG=args.verifyRAG)
         return 0
 
     if args.command == "load":

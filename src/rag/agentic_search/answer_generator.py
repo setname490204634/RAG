@@ -19,14 +19,14 @@ class AnswerGenerator:
         evidence: list[Evidence],
     ) -> FinalAnswer:
         if not verified_claims:
-            return FinalAnswer(answer="Na základě dostupných dokumentů nelze tuto otázku spolehlivě zodpovědět.", claim_ids=[], evidence_ids=[], sources=[])
+            return FinalAnswer(answer="The question cannot be answered reliably based on the available documents.", claim_ids=[], evidence_ids=[], sources=[])
 
         evidence_by_id = {item.id: item for item in evidence}
-        prompt = load_prompt("answer_generator") + "\n\n" + "Otázka uživatele:\n" + question + "\n\n" + "Ověřené claimy:\n" + "\n".join(
+        prompt = load_prompt("answer_generator") + "\n\n" + "User question:\n" + question + "\n\n" + "Claims and verification status:\n" + "\n".join(
             f"[{item.claim.id}] {item.claim.text} | status={item.verification.status.value} | explanation={item.verification.explanation}"
             for item in verified_claims
         )
-        prompt += "\n\nSkutečné evidence a metadata zdrojů:\n" + "\n".join(
+        prompt += "\n\nActual evidence and source metadata:\n" + "\n".join(
             f"[{item.id}] {item.text} | filename={item.filename!r} | page={item.page!r} | heading={item.heading!r} | section={item.section!r}"
             for item in evidence
         )
@@ -40,8 +40,8 @@ class AnswerGenerator:
         for evidence_id in evidence_ids:
             item = evidence_by_id[evidence_id]
             if item.filename:
-                location = f", str. {item.page}" if item.page is not None else ""
-                section = f", sekce {item.section}" if item.section else ""
+                location = f", page {item.page}" if item.page is not None else ""
+                section = f", section {item.section}" if item.section else ""
                 sources.append(f"{item.filename}{location}{section}")
 
         answer = FinalAnswer(
@@ -51,4 +51,32 @@ class AnswerGenerator:
             sources=list(dict.fromkeys(sources)),
         )
         debug_log("agentic", "VERIFIED CLAIMS -> FINAL ANSWER", {"claim_ids": answer.claim_ids, "evidence_ids": answer.evidence_ids})
+        return answer
+
+    def generate_from_evidence(self, question: str, evidence: list[Evidence]) -> FinalAnswer:
+        if not evidence:
+            return FinalAnswer(answer="The question cannot be answered reliably based on the available documents.")
+
+        evidence_by_id = {item.id: item for item in evidence}
+        prompt = load_prompt("direct_answer_generator") + "\n\nUser question:\n" + question
+        prompt += "\n\nEvidence:\n" + "\n".join(
+            f"[{item.id}] {item.text} | filename={item.filename!r} | page={item.page!r} | heading={item.heading!r} | section={item.section!r}"
+            for item in evidence
+        )
+        payload = call_llm_json(prompt, expected_key="answer", llm_client=self.llm_client)
+        evidence_ids = [str(item) for item in payload.get("evidence_ids", []) if str(item) in evidence_by_id]
+        sources = []
+        for evidence_id in evidence_ids:
+            item = evidence_by_id[evidence_id]
+            if item.filename:
+                location = f", page {item.page}" if item.page is not None else ""
+                section = f", section {item.section}" if item.section else ""
+                sources.append(f"{item.filename}{location}{section}")
+
+        answer = FinalAnswer(
+            answer=str(payload.get("answer", "")).strip(),
+            evidence_ids=evidence_ids,
+            sources=list(dict.fromkeys(sources)),
+        )
+        debug_log("agentic", "RAG EVIDENCE -> DIRECT ANSWER", {"evidence_ids": answer.evidence_ids})
         return answer

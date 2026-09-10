@@ -23,7 +23,7 @@ def call_llm_json(prompt: str, *, expected_key: str | None = None, retries: int 
     for attempt in range(retries + 1):
         try:
             raw = client.chat([
-                {"role": "system", "content": "Jsi přesný asistent pro strukturovaný JSON output."},
+                {"role": "system", "content": "You are a precise assistant for structured JSON output."},
                 {"role": "user", "content": prompt},
             ])
             payload = parse_json_text(raw)

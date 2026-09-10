@@ -3,9 +3,9 @@ from __future__ import annotations
 from .answer_generator import AnswerGenerator
 from .claim_builder import ClaimBuilder
 from .config import AgenticSearchConfig
-from .models import ChatMessage, FinalAnswer, ResearchResult, RAGDecision, VerifiedClaim
+from .models import ChatMessage, FinalAnswer, RAGDecision, ResearchResult, RouterDecision, VerifiedClaim
 from .planner import ResearchPlanner
-from .router import Router
+from .router import Router, VerificationRouter
 from .search import AgenticSearchRunner
 from .verifier import ClaimVerifier
 from ..utils.debug import debug_log
@@ -15,14 +15,30 @@ class AgenticSearch:
     def __init__(self, llm_client=None, config: AgenticSearchConfig | None = None):
         self.config = config or AgenticSearchConfig()
         self.router = Router(llm_client=llm_client, config=self.config)
+        self.verification_router = VerificationRouter(llm_client=llm_client, config=self.config)
         self.planner = ResearchPlanner(llm_client=llm_client, config=self.config)
         self.search_runner = AgenticSearchRunner(config=self.config)
         self.claim_builder = ClaimBuilder(llm_client=llm_client, config=self.config)
         self.verifier = ClaimVerifier(llm_client=llm_client, config=self.config)
         self.answer_generator = AnswerGenerator(llm_client=llm_client, config=self.config)
 
-    def run(self, question: str, conversation: list[ChatMessage] | None = None) -> ResearchResult:
-        decision = self.router.decide(question, conversation or [])
+    def run(
+        self,
+        question: str,
+        conversation: list[ChatMessage] | None = None,
+        useRAG: bool | None = None,
+        verifyRAG: bool | None = None,
+    ) -> ResearchResult:
+        forced_use_rag = useRAG if useRAG is not None else verifyRAG is not None
+        if forced_use_rag is None:
+            decision = self.router.decide(question, conversation or [])
+        else:
+            decision = RouterDecision(
+                use_rag=forced_use_rag,
+                reason="The RAG mode was explicitly provided by the caller.",
+                confidence=1.0,
+                decision=RAGDecision.RAG if forced_use_rag else RAGDecision.CHAT,
+            )
         debug_log("agentic", "WORKFLOW START", {"question": question, "decision": decision.decision.value})
         if not decision.use_rag:
             debug_log("agentic", "WORKFLOW END", {"reason": "normal chat"})
@@ -30,6 +46,22 @@ class AgenticSearch:
 
         plan = self.planner.plan(question, conversation or [])
         evidence = self.search_runner.run(plan.queries)
+
+        verification_decision = self.verification_router.decide(question, evidence) if verifyRAG is None else None
+        should_verify = verifyRAG if verifyRAG is not None else verification_decision.verify_rag
+
+        if not should_verify:
+            final_answer = self.answer_generator.generate_from_evidence(question, evidence)
+            debug_log("agentic", "WORKFLOW END", {"evidence": len(evidence), "claims": 0, "verified_claims": 0})
+            return ResearchResult(
+                question=question,
+                decision=decision.decision,
+                verify_rag=False,
+                evidence=evidence,
+                final_answer=final_answer.answer,
+                final_answer_details=final_answer,
+            )
+
         claims = self.claim_builder.build(question, evidence)
 
         verified_claims: list[VerifiedClaim] = []
@@ -42,6 +74,7 @@ class AgenticSearch:
         return ResearchResult(
             question=question,
             decision=decision.decision,
+            verify_rag=should_verify,
             evidence=evidence,
             claims=claims,
             verified_claims=verified_claims,
@@ -49,8 +82,8 @@ class AgenticSearch:
             final_answer_details=final_answer,
         )
 
-    def answer(self, question: str, conversation: list[ChatMessage] | None = None) -> FinalAnswer:
-        result = self.run(question, conversation)
+    def answer(self, question: str, conversation: list[ChatMessage] | None = None, useRAG: bool | None = None, verifyRAG: bool | None = None) -> FinalAnswer:
+        result = self.run(question, conversation, useRAG=useRAG, verifyRAG=verifyRAG)
         return FinalAnswer(
             answer=result.final_answer,
             claim_ids=[claim.id for claim in result.claims],

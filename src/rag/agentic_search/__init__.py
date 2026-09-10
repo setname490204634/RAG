@@ -11,6 +11,7 @@ from .models import (
     ResearchRequest,
     ResearchResult,
     RouterDecision,
+    VerificationRouterDecision,
     SearchQuery,
     VerifiedClaim,
 )
@@ -29,6 +30,7 @@ __all__ = [
     "ResearchRequest",
     "ResearchResult",
     "RouterDecision",
+    "VerificationRouterDecision",
     "SearchQuery",
     "VerifiedClaim",
 ]

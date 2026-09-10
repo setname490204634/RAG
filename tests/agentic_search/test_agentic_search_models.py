@@ -13,6 +13,7 @@ from src.rag.agentic_search.models import (
 )
 from src.rag.agentic_search.serialization import parse_json_text, to_json
 from src.rag.agentic_search.answer_generator import AnswerGenerator
+from src.rag.agentic_search.agent import AgenticSearch
 
 
 def test_models_are_dataclasses_and_json_serializable():
@@ -84,4 +85,45 @@ def test_answer_generator_uses_real_evidence_metadata_for_sources():
         evidence,
     )
 
-    assert result.sources == ["real-document.pdf, str. 4"]
+    assert result.sources == ["real-document.pdf, page 4"]
+
+
+def test_explicit_verify_rag_false_skips_verifier():
+    class FakeRouter:
+        def decide(self, question, conversation):
+            from src.rag.agentic_search.models import RAGDecision, RouterDecision
+
+            return RouterDecision(True, "forced", 1.0, RAGDecision.RAG)
+
+    class FakePlanner:
+        def plan(self, question, conversation):
+            return ResearchPlan(queries=[SearchQuery(query="query")])
+
+    class FakeSearch:
+        def run(self, queries):
+            return [Evidence(id="E1", text="Evidence")]
+
+    class FakeClaims:
+        def build(self, question, evidence):
+            raise AssertionError("claim builder should not be called")
+
+    class FailingVerifier:
+        def verify(self, claim, evidence):
+            raise AssertionError("verifier should not be called")
+
+    class FakeAnswerGenerator:
+        def generate_from_evidence(self, question, evidence):
+            return FinalAnswer(answer="direct RAG answer")
+
+    agent = AgenticSearch()
+    agent.router = FakeRouter()
+    agent.planner = FakePlanner()
+    agent.search_runner = FakeSearch()
+    agent.claim_builder = FakeClaims()
+    agent.verifier = FailingVerifier()
+    agent.answer_generator = FakeAnswerGenerator()
+
+    result = agent.run("Question", verifyRAG=False)
+
+    assert result.final_answer == "direct RAG answer"
+    assert result.verify_rag is False

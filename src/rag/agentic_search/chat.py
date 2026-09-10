@@ -10,9 +10,15 @@ class AgenticChat:
         self.llm_client = llm_client or LocalLLM()
         self.agent = AgenticSearch(llm_client=self.llm_client)
 
-    def ask(self, question: str, conversation: list[ChatMessage] | None = None) -> FinalAnswer:
+    def ask(
+        self,
+        question: str,
+        conversation: list[ChatMessage] | None = None,
+        useRAG: bool | None = None,
+        verifyRAG: bool | None = None,
+    ) -> FinalAnswer:
         conversation = list(conversation or [])
-        result = self.agent.run(question, conversation)
+        result = self.agent.run(question, conversation, useRAG=useRAG, verifyRAG=verifyRAG)
 
         if result.decision == RAGDecision.CHAT:
             messages = [
