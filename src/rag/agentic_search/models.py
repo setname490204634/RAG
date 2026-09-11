@@ -109,6 +109,7 @@ class FinalAnswer:
     claim_ids: list[str] = field(default_factory=list)
     evidence_ids: list[str] = field(default_factory=list)
     sources: list[str] = field(default_factory=list)
+    raw_output: dict[str, object] | None = None
 
 
 @dataclass(slots=True)

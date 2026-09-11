@@ -11,6 +11,7 @@ class ClaimBuilder:
     def __init__(self, llm_client=None, config: AgenticSearchConfig | None = None):
         self.llm_client = llm_client
         self.config = config or AgenticSearchConfig()
+        self.last_raw_output = None
 
     def build(self, question: str, evidence: list[Evidence]) -> list[Claim]:
         if not evidence:
@@ -21,6 +22,7 @@ class ClaimBuilder:
             for item in evidence[:20]
         )
         payload = call_llm_json(prompt, expected_key="claims", llm_client=self.llm_client)
+        self.last_raw_output = payload
 
         claims: list[Claim] = []
         for index, item in enumerate(payload.get("claims", [])[: self.config.max_claims], start=1):

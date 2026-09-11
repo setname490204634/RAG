@@ -13,6 +13,7 @@ class AgenticSearchRunner:
     def __init__(self, search_pipeline: SearchPipeline | None = None, config: AgenticSearchConfig | None = None):
         self.config = config or AgenticSearchConfig()
         self.search_pipeline = search_pipeline or SearchPipeline()
+        self.trace = None
 
     def run(self, queries: list[SearchQuery]) -> list[Evidence]:
         unique: OrderedDict[str, Evidence] = OrderedDict()
@@ -41,6 +42,8 @@ class AgenticSearchRunner:
                 )
                 if text not in unique:
                     unique[text] = evidence
+                    if self.trace is not None:
+                        self.trace.evidence = list(unique.values())
 
         evidence = list(unique.values())
         debug_log("retrieval", "SEARCH -> EVIDENCE", {

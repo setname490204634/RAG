@@ -9,6 +9,7 @@ from .router import Router, VerificationRouter
 from .search import AgenticSearchRunner
 from .verifier import ClaimVerifier
 from ..utils.debug import debug_log
+from .trace import PipelineTrace
 
 
 class AgenticSearch:
@@ -28,12 +29,15 @@ class AgenticSearch:
         conversation: list[ChatMessage] | None = None,
         useRAG: bool | str | None = None,
         verifyRAG: bool | str | None = None,
+        trace: PipelineTrace | None = None,
     ) -> ResearchResult:
         if useRAG == "auto":
             useRAG = None
         if verifyRAG == "auto":
             verifyRAG = None
         debug_log("agentic", "ROUTING MODES", {"useRAG": useRAG, "verifyRAG": verifyRAG})
+        if trace:
+            trace.set_stage("received")
 
         if useRAG is None and verifyRAG is None:
             decision = self.router.decide(question, conversation or [])
@@ -51,13 +55,22 @@ class AgenticSearch:
             return ResearchResult(question=question, decision=decision.decision)
 
         plan = self.planner.plan(question, conversation or [])
+        if trace:
+            trace.set_stage("retrieving")
+            self.search_runner.trace = trace
         evidence = self.search_runner.run(plan.queries)
+        if trace:
+            trace.evidence = evidence
 
         verification_decision = self.verification_router.decide(question, evidence) if verifyRAG is None else None
         should_verify = verifyRAG if verifyRAG is not None else verification_decision.verify_rag
 
         if not should_verify:
+            if trace:
+                trace.set_stage("answer_generating")
             final_answer = self.answer_generator.generate_from_evidence(question, evidence)
+            if trace:
+                trace.raw_outputs["answer_generation"] = self.answer_generator.last_raw_output
             debug_log("agentic", "WORKFLOW END", {"evidence": len(evidence), "claims": 0, "verified_claims": 0})
             return ResearchResult(
                 question=question,
@@ -69,13 +82,28 @@ class AgenticSearch:
             )
 
         claims = self.claim_builder.build(question, evidence)
+        if trace:
+            trace.claims = claims
+            trace.raw_outputs["claim_generation"] = self.claim_builder.last_raw_output
+            trace.set_stage("claims_generated")
 
         verified_claims: list[VerifiedClaim] = []
+        if trace:
+            trace.set_stage("claims_verified")
         for claim in claims[: self.config.max_verification_claims]:
             verification = self.verifier.verify(claim, evidence)
             verified_claims.append(VerifiedClaim(claim=claim, verification=verification))
+            if trace:
+                trace.verified_claims = verified_claims
+                trace.raw_outputs.setdefault("claim_verification", []).append(self.verifier.last_raw_output)
 
+        if trace:
+            trace.verified_claims = verified_claims
+        if trace:
+            trace.set_stage("answer_generating")
         final_answer = self.answer_generator.generate(question, verified_claims, evidence)
+        if trace:
+            trace.raw_outputs["answer_generation"] = self.answer_generator.last_raw_output
         debug_log("agentic", "WORKFLOW END", {"evidence": len(evidence), "claims": len(claims), "verified_claims": len(verified_claims)})
         return ResearchResult(
             question=question,

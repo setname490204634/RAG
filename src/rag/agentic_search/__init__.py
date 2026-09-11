@@ -15,6 +15,8 @@ from .models import (
     SearchQuery,
     VerifiedClaim,
 )
+from .persistence import ChatArchive, ChatPersistence
+from .trace import PipelineTrace
 
 __all__ = [
     "AgenticSearch",
@@ -33,4 +35,7 @@ __all__ = [
     "VerificationRouterDecision",
     "SearchQuery",
     "VerifiedClaim",
+    "ChatPersistence",
+    "ChatArchive",
+    "PipelineTrace",
 ]

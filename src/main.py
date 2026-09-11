@@ -154,15 +154,31 @@ def agentic_command(query: str, useRAG: bool | None = None, verifyRAG: bool | No
     print(result.answer)
 
 
-def chat_command(useRAG: bool | None = None, verifyRAG: bool | None = None) -> None:
+def chat_command(
+    useRAG: bool | None = None,
+    verifyRAG: bool | None = None,
+    load_path: str | None = None,
+) -> None:
     if not ensure_qdrant_running():
         raise SystemExit(1)
 
-    from rag.agentic_search import AgenticChat
+    from rag.agentic_search import AgenticChat, ChatArchive, ChatPersistence
     from rag.agentic_search.models import ChatMessage
 
-    chat = AgenticChat()
+    persistence = ChatPersistence()
     conversation: list[ChatMessage] = []
+    if load_path:
+        archive = ChatArchive()
+        record = archive.load_chat(load_path)
+        chat = AgenticChat(persistence=persistence, conversation_id=record["conversation_id"])
+        conversation = [
+            ChatMessage(role=item["role"], content=item["content"])
+            for item in record.get("messages", [])
+        ]
+        print(f"Loaded {record['chat_id']} from {archive.resolve_chat(load_path)}")
+    else:
+        chat = AgenticChat(persistence=persistence)
+        print(f"Created {persistence.archive.list_chats()[-1]['chat_id']}")
     print("Starting agentic chat. Type 'exit' or 'quit' to stop.")
 
     try:
@@ -183,6 +199,22 @@ def chat_command(useRAG: bool | None = None, verifyRAG: bool | None = None) -> N
             )
     except (EOFError, KeyboardInterrupt):
         print("\nStopping chat.")
+
+
+def chat_list_command() -> None:
+    from rag.agentic_search import ChatArchive
+
+    for chat in ChatArchive().list_chats():
+        print(json.dumps(chat, ensure_ascii=False))
+
+
+def chat_delete_command(path: str) -> None:
+    from rag.agentic_search import ChatArchive
+
+    archive = ChatArchive()
+    record = archive.load_chat(path)
+    archive.delete_chat(path)
+    print(f"Deleted {record['chat_id']}")
 
 
 def load_command(path: str | None = None) -> None:
@@ -276,6 +308,12 @@ def build_parser() -> argparse.ArgumentParser:
     chat_parser = subparsers.add_parser("chat", help="Start a continuous agentic chat")
     add_rag_mode_arguments(chat_parser, "useRAG")
     add_rag_mode_arguments(chat_parser, "verifyRAG")
+    chat_parser.add_argument("--load", dest="load_path", help="Load an existing chatN folder or chat.json file")
+
+    subparsers.add_parser("chat-list", help="List saved chat archives")
+
+    chat_delete_parser = subparsers.add_parser("chat-delete", help="Delete a saved chat archive")
+    chat_delete_parser.add_argument("path", help="chatN folder or chat.json file")
 
     load_parser = subparsers.add_parser("load", help="Load all documents into the vector store")
     load_parser.add_argument("path", nargs="?", default=str(DOCUMENTS_DIR), help="File or folder to load")
@@ -313,7 +351,19 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "chat":
-        chat_command(useRAG=rag_mode_value(args.useRAG), verifyRAG=rag_mode_value(args.verifyRAG))
+        chat_command(
+            useRAG=rag_mode_value(args.useRAG),
+            verifyRAG=rag_mode_value(args.verifyRAG),
+            load_path=args.load_path,
+        )
+        return 0
+
+    if args.command == "chat-list":
+        chat_list_command()
+        return 0
+
+    if args.command == "chat-delete":
+        chat_delete_command(args.path)
         return 0
 
     if args.command == "load":

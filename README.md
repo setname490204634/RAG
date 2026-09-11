@@ -177,6 +177,47 @@ Use this script only when you want to test the `llama.cpp` setup independently.
 
 You can load either a specific file or an entire directory.
 
+## 7. Persistent Chat Archives
+
+Each new interactive chat is stored automatically under `.rag/chats/chatN/chat.json`.
+The number increases for every new chat and is not reused after deletion.
+
+Start a new chat:
+
+```bash
+python src/main.py chat --useRAG on --verifyRAG on
+```
+
+List saved chats:
+
+```bash
+python src/main.py chat-list
+```
+
+Resume a chat by folder or file:
+
+```bash
+python src/main.py chat --load .rag/chats/chat1
+python src/main.py chat --load .rag/chats/chat1/chat.json
+```
+
+Delete a chat:
+
+```bash
+python src/main.py chat-delete chat1
+```
+
+The file-based `ChatArchive` API can be used by a GUI:
+
+```python
+from rag.agentic_search import ChatArchive
+
+archive = ChatArchive()
+chats = archive.list_chats()
+chat = archive.load_chat("chat1")
+archive.delete_chat("chat1")
+```
+
 ### Load a directory
 
 ```bash

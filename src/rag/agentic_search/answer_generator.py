@@ -11,6 +11,7 @@ class AnswerGenerator:
     def __init__(self, llm_client=None, config: AgenticSearchConfig | None = None):
         self.llm_client = llm_client
         self.config = config or AgenticSearchConfig()
+        self.last_raw_output = None
 
     def generate(
         self,
@@ -31,6 +32,8 @@ class AnswerGenerator:
             for item in evidence
         )
         payload = call_llm_json(prompt, expected_key="answer", llm_client=self.llm_client)
+        self.last_raw_output = payload
+        _validate_answer_payload(payload, {item.claim.id for item in verified_claims}, set(evidence_by_id))
 
         allowed_claim_ids = {item.claim.id for item in verified_claims}
         allowed_evidence_ids = set(evidence_by_id)
@@ -49,6 +52,7 @@ class AnswerGenerator:
             claim_ids=claim_ids,
             evidence_ids=evidence_ids,
             sources=list(dict.fromkeys(sources)),
+            raw_output=payload,
         )
         debug_log("agentic", "VERIFIED CLAIMS -> FINAL ANSWER", {"claim_ids": answer.claim_ids, "evidence_ids": answer.evidence_ids})
         return answer
@@ -64,6 +68,8 @@ class AnswerGenerator:
             for item in evidence
         )
         payload = call_llm_json(prompt, expected_key="answer", llm_client=self.llm_client)
+        self.last_raw_output = payload
+        _validate_answer_payload(payload, set(), set(evidence_by_id))
         evidence_ids = [str(item) for item in payload.get("evidence_ids", []) if str(item) in evidence_by_id]
         sources = []
         for evidence_id in evidence_ids:
@@ -77,6 +83,21 @@ class AnswerGenerator:
             answer=str(payload.get("answer", "")).strip(),
             evidence_ids=evidence_ids,
             sources=list(dict.fromkeys(sources)),
+            raw_output=payload,
         )
         debug_log("agentic", "RAG EVIDENCE -> DIRECT ANSWER", {"evidence_ids": answer.evidence_ids})
         return answer
+
+
+def _validate_answer_payload(payload, claim_ids: set[str], evidence_ids: set[str]) -> None:
+    if not isinstance(payload.get("answer"), str):
+        raise ValueError("Answer-generation field 'answer' must be a string.")
+    for field in ("claim_ids", "evidence_ids", "sources"):
+        if not isinstance(payload.get(field), list):
+            raise ValueError(f"Answer-generation field '{field}' must be an array.")
+    missing_claims = {str(item) for item in payload["claim_ids"]} - claim_ids
+    missing_evidence = {str(item) for item in payload["evidence_ids"]} - evidence_ids
+    if missing_claims:
+        raise ValueError(f"Answer references missing claim IDs: {sorted(missing_claims)}")
+    if missing_evidence:
+        raise ValueError(f"Answer references missing evidence IDs: {sorted(missing_evidence)}")

@@ -11,6 +11,7 @@ class ClaimVerifier:
     def __init__(self, llm_client=None, config: AgenticSearchConfig | None = None):
         self.llm_client = llm_client
         self.config = config or AgenticSearchConfig()
+        self.last_raw_output = None
 
     def verify(self, claim: Claim, evidence: list[Evidence]) -> ClaimVerification:
         prompt = load_prompt("claim_verifier") + "\n\n" + "Claim:\n" + claim.text + "\n\n" + "Evidence:\n" + "\n".join(
@@ -18,6 +19,7 @@ class ClaimVerifier:
             for item in evidence[:20]
         )
         payload = call_llm_json(prompt, expected_key="status", llm_client=self.llm_client)
+        self.last_raw_output = payload
 
         status = VerificationStatus(payload.get("status", VerificationStatus.UNVERIFIED.value))
         verification = ClaimVerification(
