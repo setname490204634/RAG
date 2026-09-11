@@ -21,6 +21,20 @@ DOCUMENTS_DIR = Path(_runtime["documents_dir"])
 QDRANT_URL = _runtime["qdrant"]["url"]
 
 
+def rag_mode_value(value: str) -> bool | None:
+    return {"on": True, "off": False, "auto": None}[value]
+
+
+def add_rag_mode_arguments(parser: argparse.ArgumentParser, name: str) -> None:
+    parser.add_argument(
+        f"--{name}",
+        choices=("on", "off", "auto"),
+        default="auto",
+        metavar="{on,off,auto}",
+        help=f"{name} mode: on, off, or auto (default: auto)",
+    )
+
+
 def start_qdrant() -> bool:
     for command in (
         ["docker", "compose", "up", "-d", "qdrant"],
@@ -256,12 +270,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     agentic_parser = subparsers.add_parser("agentic", help="Run Agentic Search with planning and claim verification")
     agentic_parser.add_argument("query", help="Question for Agentic Search")
-    agentic_parser.add_argument("--useRAG", action=argparse.BooleanOptionalAction, default=None)
-    agentic_parser.add_argument("--verifyRAG", action=argparse.BooleanOptionalAction, default=None)
+    add_rag_mode_arguments(agentic_parser, "useRAG")
+    add_rag_mode_arguments(agentic_parser, "verifyRAG")
 
     chat_parser = subparsers.add_parser("chat", help="Start a continuous agentic chat")
-    chat_parser.add_argument("--useRAG", action=argparse.BooleanOptionalAction, default=None)
-    chat_parser.add_argument("--verifyRAG", action=argparse.BooleanOptionalAction, default=None)
+    add_rag_mode_arguments(chat_parser, "useRAG")
+    add_rag_mode_arguments(chat_parser, "verifyRAG")
 
     load_parser = subparsers.add_parser("load", help="Load all documents into the vector store")
     load_parser.add_argument("path", nargs="?", default=str(DOCUMENTS_DIR), help="File or folder to load")
@@ -295,11 +309,11 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "agentic":
-        agentic_command(args.query, useRAG=args.useRAG, verifyRAG=args.verifyRAG)
+        agentic_command(args.query, useRAG=rag_mode_value(args.useRAG), verifyRAG=rag_mode_value(args.verifyRAG))
         return 0
 
     if args.command == "chat":
-        chat_command(useRAG=args.useRAG, verifyRAG=args.verifyRAG)
+        chat_command(useRAG=rag_mode_value(args.useRAG), verifyRAG=rag_mode_value(args.verifyRAG))
         return 0
 
     if args.command == "load":

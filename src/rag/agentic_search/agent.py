@@ -26,13 +26,19 @@ class AgenticSearch:
         self,
         question: str,
         conversation: list[ChatMessage] | None = None,
-        useRAG: bool | None = None,
-        verifyRAG: bool | None = None,
+        useRAG: bool | str | None = None,
+        verifyRAG: bool | str | None = None,
     ) -> ResearchResult:
-        forced_use_rag = useRAG if useRAG is not None else verifyRAG is not None
-        if forced_use_rag is None:
+        if useRAG == "auto":
+            useRAG = None
+        if verifyRAG == "auto":
+            verifyRAG = None
+        debug_log("agentic", "ROUTING MODES", {"useRAG": useRAG, "verifyRAG": verifyRAG})
+
+        if useRAG is None and verifyRAG is None:
             decision = self.router.decide(question, conversation or [])
         else:
+            forced_use_rag = useRAG if useRAG is not None else True
             decision = RouterDecision(
                 use_rag=forced_use_rag,
                 reason="The RAG mode was explicitly provided by the caller.",
