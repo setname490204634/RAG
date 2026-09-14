@@ -189,12 +189,35 @@ class ChatPersistence:
                 db.execute("INSERT INTO pipeline_evidence VALUES (?, ?, ?, ?)",
                            (evidence.id, trace.run_id, evidence.text, json.dumps(_source(evidence), ensure_ascii=False)))
             for claim in trace.claims:
-                status = next((item.verification.status.value for item in trace.verified_claims if item.claim.id == claim.id), None)
+                verified = next((item for item in trace.verified_claims if item.claim.id == claim.id), None)
+                status = verified.verification.status.value if verified else None
+                verification_evidence_ids = (
+                    verified.verification.supporting_evidence_ids
+                    + verified.verification.contradicting_evidence_ids
+                    if verified else []
+                )
+                evidence_ids = list(dict.fromkeys(claim.evidence_ids + verification_evidence_ids))
                 db.execute("INSERT INTO pipeline_claims VALUES (?, ?, ?, ?, ?)",
-                           (claim.id, trace.run_id, claim.text, status, json.dumps(claim.evidence_ids)))
+                           (claim.id, trace.run_id, claim.text, status, json.dumps(evidence_ids)))
             edges = [(trace.user_message_id, trace.run_id, "triggered")]
             edges.extend((trace.run_id, item.id, "retrieved") for item in trace.evidence)
-            edges.extend((item.id, claim.id, "supports") for claim in trace.claims for item in trace.evidence if item.id in claim.evidence_ids)
+            edges.extend(
+                (item.id, claim.id, "supports")
+                for claim in trace.claims
+                for item in trace.evidence
+                if item.id in (
+                    claim.evidence_ids
+                    + next(
+                        (
+                            verified.verification.supporting_evidence_ids
+                            + verified.verification.contradicting_evidence_ids
+                            for verified in trace.verified_claims
+                            if verified.claim.id == claim.id
+                        ),
+                        [],
+                    )
+                )
+            )
             if assistant_id:
                 db.execute("INSERT INTO messages VALUES (?, ?, ?, ?, ?, ?)",
                            (assistant_id, trace.conversation_id, "assistant", answer.answer, utc_now(), trace.run_id))

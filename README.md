@@ -26,16 +26,16 @@ RAG Router
         ↓
       Claims
         ↓
+         Claim-specific retrieval
+         (configurable top-N per claim)
+          ↓
    Claim Verification
-      ↙       ↘
- Support      Contradiction
- Queries       Queries
-      ↘       ↙
-        RAG Search
-            ↓
+        (claim-specific evidence)
+              ↓
      Verified Claims
             ↓
      Answer Generator
+        (claim evidence only)
             ↓
         User Chat
             ↓
@@ -57,20 +57,23 @@ RAG Router
    Each query is executed through the existing RAG pipeline using BGE-M3, Qdrant, and the reranker. The results are collected as structured evidence.
 
 5. **Claim Builder**
-   The LLM receives the original question and retrieved evidence and creates concrete claims that could be used to answer the question. Every claim is linked to the evidence supporting it.
+   The LLM receives the original question and the complete initial retrieval evidence (`E1.x`) and creates 2-5 concrete claims that could be used to answer the question. Each claim records the initial evidence IDs supporting it.
 
-6. **Claim Verification**
-   Important claims are independently checked. The LLM creates queries looking for both supporting and contradicting evidence. These queries are sent through RAG again, and the evidence is evaluated to determine whether the claim is:
+6. **Claim-specific retrieval**
+   Each generated claim is searched independently. These new results use the `E2.x` ID namespace. The number of results is configurable using `verification_retrieval_limit` (default: `2`). The original planner retrieval is not passed to verification or answer generation.
+
+7. **Claim Verification**
+   The verifier receives only the claim-specific `E2.x` evidence and evaluates whether the claim is:
 
    * `SUPPORTED`
    * `CONTRADICTED`
    * `PARTIALLY_SUPPORTED`
    * `UNVERIFIED`
 
-7. **Answer Generator**
-   The LLM receives the original question and the verified claims and generates the final answer. It should only use verified information and the available evidence.
+8. **Answer Generator**
+   The LLM receives the original question, verified claims, and only the claim-specific retrieval evidence. It should only use verified information and that evidence.
 
-8. **User Chat**
+9. **User Chat**
    The generated answer is returned to the normal chat layer and presented to the user.
 
 ## Key Principle

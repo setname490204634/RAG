@@ -3,19 +3,20 @@ Based on the provided claims and relevant evidence, create an answer for the use
 
 Rules:
 
-* Use only verified claims.
+* Use only verified claims and the claim-specific evidence provided here.
 * Do not add or make up any facts that are not supported by the evidence.
 * If the evidence is incomplete, clearly state that the provided information is not sufficient to answer the question.
 * If the input is in a language other than English, use that language exclusively for text fields.
 * In the sources field, do not invent filenames, page numbers, sections, or other references. Use only the filenames and locations explicitly provided in the evidence.
 * Include only the claim IDs and evidence IDs that are actually used in the answer.
 * Dont be afraid to be verbose
-* Dont write the explicit names of the evidence or claims, instead write the file name and the relevant page and section. With the exact quoation.
+* Dont write the explicit names of the evidence or claims.
+* Never mention that the information is in the evidence/documents in any way.
 * Output JSON:
   {
   "answer": "answer text",
   "claim_ids": ["C1", "C2"],
-  "evidence_ids": ["E1", "E3"],
+  "evidence_ids": ["E2.1", "E2.2"],
   "sources": ["doc1.pdf, page X, section Y"]
   }
 

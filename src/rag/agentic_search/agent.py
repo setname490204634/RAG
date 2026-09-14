@@ -88,10 +88,28 @@ class AgenticSearch:
             trace.set_stage("claims_generated")
 
         verified_claims: list[VerifiedClaim] = []
+        verification_evidence = []
+        verification_retrieval = []
         if trace:
             trace.set_stage("claims_verified")
         for claim in claims[: self.config.max_verification_claims]:
-            verification = self.verifier.verify(claim, evidence)
+            retrieve_claim_evidence = getattr(self.search_runner, "retrieve_claim_evidence", None)
+            claim_evidence = retrieve_claim_evidence(
+                claim.text,
+                self.config.verification_retrieval_limit,
+                existing=verification_evidence,
+            ) if retrieve_claim_evidence is not None else []
+            verification_evidence.extend(
+                item for item in claim_evidence if item not in verification_evidence
+            )
+            if trace:
+                trace.evidence = [*evidence, *verification_evidence]
+            verification_retrieval.append({
+                "claim_id": claim.id,
+                "query": claim.text,
+                "evidence_ids": [item.id for item in claim_evidence],
+            })
+            verification = self.verifier.verify(claim, claim_evidence)
             verified_claims.append(VerifiedClaim(claim=claim, verification=verification))
             if trace:
                 trace.verified_claims = verified_claims
@@ -99,17 +117,23 @@ class AgenticSearch:
 
         if trace:
             trace.verified_claims = verified_claims
+            trace.raw_outputs["verification_retrieval"] = verification_retrieval
         if trace:
             trace.set_stage("answer_generating")
-        final_answer = self.answer_generator.generate(question, verified_claims, evidence)
+        final_answer = self.answer_generator.generate(question, verified_claims, verification_evidence)
         if trace:
             trace.raw_outputs["answer_generation"] = self.answer_generator.last_raw_output
-        debug_log("agentic", "WORKFLOW END", {"evidence": len(evidence), "claims": len(claims), "verified_claims": len(verified_claims)})
+        debug_log("agentic", "WORKFLOW END", {
+            "initial_evidence": len(evidence),
+            "verification_evidence": len(verification_evidence),
+            "claims": len(claims),
+            "verified_claims": len(verified_claims),
+        })
         return ResearchResult(
             question=question,
             decision=decision.decision,
             verify_rag=should_verify,
-            evidence=evidence,
+            evidence=verification_evidence,
             claims=claims,
             verified_claims=verified_claims,
             final_answer=final_answer.answer,

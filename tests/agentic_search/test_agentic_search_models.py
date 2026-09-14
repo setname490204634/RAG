@@ -14,6 +14,8 @@ from src.rag.agentic_search.models import (
 from src.rag.agentic_search.serialization import parse_json_text, to_json
 from src.rag.agentic_search.answer_generator import AnswerGenerator
 from src.rag.agentic_search.agent import AgenticSearch
+from src.rag.agentic_search.verifier import ClaimVerifier
+from src.rag.agentic_search.claim_builder import ClaimBuilder
 
 
 def test_models_are_dataclasses_and_json_serializable():
@@ -86,6 +88,41 @@ def test_answer_generator_uses_real_evidence_metadata_for_sources():
     )
 
     assert result.sources == ["real-document.pdf, page 4"]
+
+
+def test_verifier_prompt_uses_claim_specific_evidence():
+    class FakeLLM:
+        def chat(self, messages):
+            prompt = messages[-1]["content"]
+            assert "CLAIM-SPECIFIC evidence:" in prompt
+            return '{"status": "SUPPORTED", "confidence": 1, "supporting_evidence_ids": ["E1"], "contradicting_evidence_ids": [], "explanation": "supported"}'
+
+    verifier = ClaimVerifier(llm_client=FakeLLM())
+    verification = verifier.verify(
+        Claim(id="C1", text="Claim text"),
+        [
+            Evidence(id="E1", text="supports", source_query="Claim text"),
+        ],
+    )
+
+    assert verification.status == VerificationStatus.SUPPORTED
+
+
+def test_claim_builder_uses_complete_initial_evidence():
+    class FakeLLM:
+        def chat(self, messages):
+            prompt = messages[-1]["content"]
+            assert "User question:\nWhat is the asset owner?" in prompt
+            assert "secret retrieved evidence" in prompt
+            return '{"claims": [{"id": "C1", "text": "The question concerns the asset owner.", "evidence_ids": ["E1.1"], "importance": "high", "requires_verification": true}]}'
+
+    claims = ClaimBuilder(llm_client=FakeLLM()).build(
+            "What is the asset owner?",
+            [Evidence(id="E1.1", text="secret retrieved evidence")],
+    )
+
+    assert len(claims) == 1
+    assert claims[0].evidence_ids == ["E1.1"]
 
 
 def test_explicit_verify_rag_false_skips_verifier():

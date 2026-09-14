@@ -3,7 +3,7 @@ For a given claim, judge it based on the provided evidence and decide whether th
 
 Rules:
 
-* Base your judgment on all provided evidence.
+* Base your judgment only on the provided claim-specific evidence.
 * Take into account both supporting and contradicting evidence.
 * If the input text is in a language other than English, use that language exclusively for text fields.
 * If the claim is contradicted, explain why in the explanation field.
@@ -14,7 +14,7 @@ Output JSON:
 {
   "status": "SUPPORTED",
   "confidence": 0.92,
-  "supporting_evidence_ids": ["E1", "E3"],
+  "supporting_evidence_ids": ["E2.1", "E2.2"],
   "contradicting_evidence_ids": [],
   "explanation": "Short explanation."
 }

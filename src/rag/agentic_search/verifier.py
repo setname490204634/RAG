@@ -14,9 +14,18 @@ class ClaimVerifier:
         self.last_raw_output = None
 
     def verify(self, claim: Claim, evidence: list[Evidence]) -> ClaimVerification:
-        prompt = load_prompt("claim_verifier") + "\n\n" + "Claim:\n" + claim.text + "\n\n" + "Evidence:\n" + "\n".join(
-            f"[{item.id}] {item.text} | filename={item.filename} | page={item.page} | section={item.section}"
-            for item in evidence[:20]
+        def format_evidence(items: list[Evidence]) -> str:
+            return "\n".join(
+                f"[{item.id}] {item.text} | filename={item.filename} | page={item.page} | section={item.section}"
+                for item in items[:20]
+            ) or "(none)"
+
+        prompt = (
+            load_prompt("claim_verifier")
+            + "\n\nClaim:\n"
+            + claim.text
+            + "\n\nCLAIM-SPECIFIC evidence:\n"
+            + format_evidence(evidence)
         )
         payload = call_llm_json(prompt, expected_key="status", llm_client=self.llm_client)
         self.last_raw_output = payload
