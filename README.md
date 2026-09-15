@@ -198,10 +198,9 @@ python src/main.py chat-list
 ```
 
 Resume a chat by folder or file:
-
+* expects the chats to be stored in default location
 ```bash
-python src/main.py chat --load .rag/chats/chat1
-python src/main.py chat --load .rag/chats/chat1/chat.json
+python src/main.py chat --load chat1
 ```
 
 Delete a chat:

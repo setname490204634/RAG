@@ -1,0 +1,3 @@
+When there is redundant information in multiple files (especially when the evidence is in more files than are the returned chunks) the quality of retrieved information is very low and the answers are weak.
+
+The pipeline is quite long and when there are the same documents in multiple languages the sentimental meaning is very close. For example, a czech query could return a sentimentally relevant chunk that is in czech and a second document that is the translation of the czech document. Later on in the pipeline the model has a strong tendency to switch to english as soon as it sees english retrieved text. The english propagates all the way to the answer.

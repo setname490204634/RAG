@@ -92,12 +92,9 @@ class AnswerGenerator:
 def _validate_answer_payload(payload, claim_ids: set[str], evidence_ids: set[str]) -> None:
     if not isinstance(payload.get("answer"), str):
         raise ValueError("Answer-generation field 'answer' must be a string.")
-    for field in ("claim_ids", "evidence_ids", "sources"):
+    for field in ("evidence_ids", "sources"):
         if not isinstance(payload.get(field), list):
             raise ValueError(f"Answer-generation field '{field}' must be an array.")
-    missing_claims = {str(item) for item in payload["claim_ids"]} - claim_ids
     missing_evidence = {str(item) for item in payload["evidence_ids"]} - evidence_ids
-    if missing_claims:
-        raise ValueError(f"Answer references missing claim IDs: {sorted(missing_claims)}")
     if missing_evidence:
         raise ValueError(f"Answer references missing evidence IDs: {sorted(missing_evidence)}")
