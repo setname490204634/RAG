@@ -5,42 +5,6 @@ import os
 from pathlib import Path
 from typing import Any
 
-DEBUG = True
-
-_DEFAULT_CONFIG = {
-    "default_profile": "local",
-    "profiles": {
-        "local": {
-            "project_name": "RAG Local",
-            "documents_dir": "./documents",
-            "qdrant": {
-                "url": "http://localhost:6333",
-                "api_key": None,
-                "collection_name": "rag-local",
-                "vector_size": 1024,
-                "distance": "cosine",
-            },
-            "search": {"limit": 5, "retrieval_limit": 20},
-            "embedder": {"model_name": "BAAI/bge-m3"},
-            "reranker": {
-                "model_name": "BAAI/bge-reranker-v2-m3",
-                "max_input_chars": 1600,
-            },
-            "ingest": {"collection_name": "rag-local"},
-            "debug": {
-                "enabled": DEBUG,
-                "groups": {
-                    "agentic": True,
-                    "retrieval": True,
-                    "llm": True,
-                    "serialization": True,
-                },
-            },
-        }
-    },
-}
-
-
 def get_config_path() -> Path:
     return Path(__file__).resolve().parents[2] / "config" / "app_config.json"
 
@@ -49,7 +13,7 @@ def load_config(path: str | Path | None = None) -> dict[str, Any]:
     config_path = Path(path) if path is not None else get_config_path()
 
     if not config_path.exists():
-        return _DEFAULT_CONFIG
+        raise FileNotFoundError(f"Application config file not found: {config_path}")
 
     with config_path.open("r", encoding="utf-8") as handle:
         data = json.load(handle)
