@@ -6,19 +6,20 @@ from .config import AgenticSearchConfig
 from .models import ChatMessage, FinalAnswer, RAGDecision, ResearchResult, RouterDecision, VerifiedClaim
 from .planner import ResearchPlanner
 from .router import Router, VerificationRouter
-from .search import AgenticSearchRunner
+from .search import AgenticSearchRunner, fit_evidence
 from .verifier import ClaimVerifier
 from ..utils.debug import debug_log
+from ..utils.language import detect_language
 from .trace import PipelineTrace
 
 
 class AgenticSearch:
-    def __init__(self, llm_client=None, config: AgenticSearchConfig | None = None):
-        self.config = config or AgenticSearchConfig()
+    def __init__(self, llm_client=None, config: AgenticSearchConfig | None = None, search_pipeline=None):
+        self.config = config or AgenticSearchConfig.from_runtime()
         self.router = Router(llm_client=llm_client, config=self.config)
         self.verification_router = VerificationRouter(llm_client=llm_client, config=self.config)
         self.planner = ResearchPlanner(llm_client=llm_client, config=self.config)
-        self.search_runner = AgenticSearchRunner(config=self.config)
+        self.search_runner = AgenticSearchRunner(search_pipeline=search_pipeline, config=self.config)
         self.claim_builder = ClaimBuilder(llm_client=llm_client, config=self.config)
         self.verifier = ClaimVerifier(llm_client=llm_client, config=self.config)
         self.answer_generator = AnswerGenerator(llm_client=llm_client, config=self.config)
@@ -30,16 +31,37 @@ class AgenticSearch:
         useRAG: bool | str | None = None,
         verifyRAG: bool | str | None = None,
         trace: PipelineTrace | None = None,
+        language: str | None = None,
+        doc_set: str | None = None,
     ) -> ResearchResult:
+        """Run the pipeline.
+
+        language: answer language and a hard retrieval filter ("cs", "en", ...). None/"auto"
+                  answers in the question's language and only *prefers* evidence in it.
+        doc_set:  restrict retrieval to one document set (None/"all" = everything).
+        """
         if useRAG == "auto":
             useRAG = None
         if verifyRAG == "auto":
             verifyRAG = None
-        debug_log("agentic", "ROUTING MODES", {"useRAG": useRAG, "verifyRAG": verifyRAG})
-        if trace:
-            trace.set_stage("received")
+        if language in ("", "auto"):
+            language = None
+        if doc_set in ("", "all"):
+            doc_set = None
+
+        def stage(name: str, detail: str | None = None, **data) -> None:
+            if trace:
+                trace.set_stage(name, detail, **data)
+
+        answer_language = language or detect_language(question)
+        debug_log("agentic", "ROUTING MODES", {
+            "useRAG": useRAG, "verifyRAG": verifyRAG, "language": language,
+            "answer_language": answer_language, "doc_set": doc_set,
+        })
+        stage("received")
 
         if useRAG is None and verifyRAG is None:
+            stage("routing", "Deciding whether the documents are needed")
             decision = self.router.decide(question, conversation or [])
         else:
             forced_use_rag = useRAG if useRAG is not None else True
@@ -54,21 +76,33 @@ class AgenticSearch:
             debug_log("agentic", "WORKFLOW END", {"reason": "normal chat"})
             return ResearchResult(question=question, decision=decision.decision)
 
+        stage("planning", "Planning search queries")
         plan = self.planner.plan(question, conversation or [])
+
+        # Retrieval filters.
+        self.search_runner.filters = {"doc_set": doc_set, "language": language}
+        self.search_runner.preferred_language = (
+            answer_language if language is None and self.config.prefer_question_language else None
+        )
+
+        stage("retrieving", f"Searching documents ({len(plan.queries)} queries)", queries=[item.query for item in plan.queries])
         if trace:
-            trace.set_stage("retrieving")
             self.search_runner.trace = trace
         evidence = self.search_runner.run(plan.queries)
         if trace:
             trace.evidence = evidence
+        prompt_evidence = fit_evidence(evidence, self.config.max_evidence_chars)
+        stage("retrieved", f"Found {len(evidence)} evidence chunks", evidence_count=len(evidence))
 
-        verification_decision = self.verification_router.decide(question, evidence) if verifyRAG is None else None
+        verification_decision = None
+        if verifyRAG is None:
+            stage("verification_routing", "Deciding whether claims need verification")
+            verification_decision = self.verification_router.decide(question, prompt_evidence)
         should_verify = verifyRAG if verifyRAG is not None else verification_decision.verify_rag
 
         if not should_verify:
-            if trace:
-                trace.set_stage("answer_generating")
-            final_answer = self.answer_generator.generate_from_evidence(question, evidence)
+            stage("answer_generating", "Writing the answer")
+            final_answer = self.answer_generator.generate_from_evidence(question, prompt_evidence, language=answer_language)
             if trace:
                 trace.raw_outputs["answer_generation"] = self.answer_generator.last_raw_output
             debug_log("agentic", "WORKFLOW END", {"evidence": len(evidence), "claims": 0, "verified_claims": 0})
@@ -81,18 +115,19 @@ class AgenticSearch:
                 final_answer_details=final_answer,
             )
 
-        claims = self.claim_builder.build(question, evidence)
+        stage("claims_generating", "Extracting claims from the evidence")
+        claims = self.claim_builder.build(question, prompt_evidence)
         if trace:
             trace.claims = claims
             trace.raw_outputs["claim_generation"] = self.claim_builder.last_raw_output
-            trace.set_stage("claims_generated")
+        stage("claims_generated", f"{len(claims)} claims to verify", claim_count=len(claims))
 
         verified_claims: list[VerifiedClaim] = []
         verification_evidence = []
         verification_retrieval = []
-        if trace:
-            trace.set_stage("claims_verified")
-        for claim in claims[: self.config.max_verification_claims]:
+        claims_to_verify = claims[: self.config.max_verification_claims]
+        for index, claim in enumerate(claims_to_verify, start=1):
+            stage("verifying", f"Verifying claim {index}/{len(claims_to_verify)}", claim=claim.text, index=index, total=len(claims_to_verify))
             retrieve_claim_evidence = getattr(self.search_runner, "retrieve_claim_evidence", None)
             claim_evidence = retrieve_claim_evidence(
                 claim.text,
@@ -118,9 +153,10 @@ class AgenticSearch:
         if trace:
             trace.verified_claims = verified_claims
             trace.raw_outputs["verification_retrieval"] = verification_retrieval
-        if trace:
-            trace.set_stage("answer_generating")
-        final_answer = self.answer_generator.generate(question, verified_claims, verification_evidence)
+        stage("claims_verified", "Claims verified")
+        stage("answer_generating", "Writing the answer")
+        answer_evidence = fit_evidence(verification_evidence, self.config.max_evidence_chars)
+        final_answer = self.answer_generator.generate(question, verified_claims, answer_evidence, language=answer_language)
         if trace:
             trace.raw_outputs["answer_generation"] = self.answer_generator.last_raw_output
         debug_log("agentic", "WORKFLOW END", {

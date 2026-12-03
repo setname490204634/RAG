@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import List
+from typing import Any, List
 
 from ..utils.dataclasses import Chunk
 
@@ -26,3 +26,10 @@ class VectorStoreBase(ABC):
     @abstractmethod
     def has_document(self, doc_hash: str) -> bool:
         pass
+
+    # Optional capabilities; implementations may override them.
+    def delete_source(self, source_path: str, filename: str | None = None) -> None:
+        raise NotImplementedError()
+
+    def get_document_chunks(self, filename: str) -> list[dict[str, Any]]:
+        raise NotImplementedError()

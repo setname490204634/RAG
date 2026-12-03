@@ -45,7 +45,7 @@ def test_embedding_service_uses_normalized_model_embeddings(monkeypatch):
 
     class FakeModel:
         def __init__(self, name):
-            assert name == embedding_module.EmbeddingService.MODEL_NAME
+            assert name == embedding_module.EmbeddingService.DEFAULT_MODEL_NAME
             self.calls = []
 
         def encode(self, text, normalize_embeddings):
@@ -112,7 +112,7 @@ def test_reranker_trims_query_and_text_to_model_limit():
 
 
 def test_search_pipeline_embeds_retrieves_reranks_and_limits_results():
-    from src.rag.search.search import RETRIEVAL_LIMIT, SearchPipeline
+    from src.rag.search.search import DEFAULT_RETRIEVAL_LIMIT as RETRIEVAL_LIMIT, SearchPipeline
 
     class Embedder:
         def embed_query(self, query):

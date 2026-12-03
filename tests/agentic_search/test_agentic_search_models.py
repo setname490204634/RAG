@@ -149,7 +149,7 @@ def test_explicit_verify_rag_false_skips_verifier():
             raise AssertionError("verifier should not be called")
 
     class FakeAnswerGenerator:
-        def generate_from_evidence(self, question, evidence):
+        def generate_from_evidence(self, question, evidence, **kwargs):
             return FinalAnswer(answer="direct RAG answer")
 
     agent = AgenticSearch()

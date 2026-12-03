@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import threading
 from typing import Any
 
 from ..config import get_runtime_config
@@ -12,13 +13,24 @@ class RerankerService(RerankerBase):
 	DEFAULT_MODEL_NAME = "BAAI/bge-reranker-v2-m3"
 	DEFAULT_MAX_INPUT_CHARS = 1600
 
-	def __init__(self, model_name: str | None = None, max_input_chars: int | None = None):
-		from sentence_transformers import CrossEncoder
+	# Loaded cross-encoders, shared by every RerankerService instance (the model is ~2 GB).
+	_models: dict[str, Any] = {}
+	_models_lock = threading.Lock()
 
+	def __init__(self, model_name: str | None = None, max_input_chars: int | None = None):
 		config = get_runtime_config()
 		self.model_name = model_name or config.get("reranker", {}).get("model_name") or self.DEFAULT_MODEL_NAME
 		self.max_input_chars = max_input_chars if max_input_chars is not None else config.get("reranker", {}).get("max_input_chars") or self.DEFAULT_MAX_INPUT_CHARS
-		self.model = CrossEncoder(self.model_name)
+		self.model = self._load_model(self.model_name)
+
+	@classmethod
+	def _load_model(cls, model_name: str):
+		with cls._models_lock:
+			if model_name not in cls._models:
+				from sentence_transformers import CrossEncoder
+
+				cls._models[model_name] = CrossEncoder(model_name)
+			return cls._models[model_name]
 
 	@classmethod
 	def _truncate_text(cls, text: str, max_chars: int | None = None) -> str:
@@ -36,10 +48,11 @@ class RerankerService(RerankerBase):
 		if not chunks:
 			return []
 
+		max_chars = getattr(self, "max_input_chars", self.DEFAULT_MAX_INPUT_CHARS)
 		pairs = [
 			(
-				self._truncate_text(query, self.max_input_chars),
-				self._truncate_text(chunk["text"], self.max_input_chars),
+				self._truncate_text(query, max_chars),
+				self._truncate_text(chunk["text"], max_chars),
 			)
 			for chunk in chunks
 		]

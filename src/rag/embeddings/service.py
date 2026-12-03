@@ -9,8 +9,9 @@ class EmbeddingService(EmbeddingServiceBase):
     _model = None
 
     DEFAULT_MODEL_NAME = "BAAI/bge-m3"
+    BATCH_SIZE = 32
 
-    def __new__(cls):
+    def __new__(cls, *args, **kwargs):
         if cls._instance is None:
             cls._instance = super().__new__(cls)
 
@@ -22,20 +23,21 @@ class EmbeddingService(EmbeddingServiceBase):
         self.model_name = resolved_model
 
         if self._model is None:
-            self._model = SentenceTransformer(self.model_name)
+            # Stored on the class so the singleton keeps one loaded model.
+            type(self)._model = SentenceTransformer(self.model_name)
 
     def embed_document(self, text: str) -> list[float]:
-        embedding = self._model.encode(
-            text,
-            normalize_embeddings=True,
-        )
-
-        return embedding.tolist()
+        return self._model.encode(text, normalize_embeddings=True).tolist()
 
     def embed_query(self, text: str) -> list[float]:
-        embedding = self._model.encode(
-            text,
+        return self._model.encode(text, normalize_embeddings=True).tolist()
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        if not texts:
+            return []
+        embeddings = self._model.encode(
+            texts,
+            batch_size=self.BATCH_SIZE,
             normalize_embeddings=True,
         )
-
-        return embedding.tolist()
+        return [row.tolist() for row in embeddings]

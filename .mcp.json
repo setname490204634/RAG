@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "rag": {
+      "type": "stdio",
+      "command": "C:/Users/Jakub/miniconda3/envs/rag/python.exe",
+      "args": ["C:/Users/Jakub/Desktop/RAG/RAG/src/mcp_server.py"],
+      "env": {
+        "PYTHONIOENCODING": "utf-8",
+        "HF_HUB_DISABLE_PROGRESS_BARS": "1"
+      }
+    }
+  }
+}

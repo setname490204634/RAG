@@ -27,7 +27,7 @@ class ClaimVerifier:
             + "\n\nCLAIM-SPECIFIC evidence:\n"
             + format_evidence(evidence)
         )
-        payload = call_llm_json(prompt, expected_key="status", llm_client=self.llm_client)
+        payload = call_llm_json(prompt, expected_key="status", llm_client=self.llm_client, role="claim_verifier")
         self.last_raw_output = payload
 
         status = VerificationStatus(payload.get("status", VerificationStatus.UNVERIFIED.value))

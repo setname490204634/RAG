@@ -19,7 +19,7 @@ class ClaimBuilder:
             for item in evidence
         )
         prompt = load_prompt("claim_builder") + "\n\nUser question:\n" + question + "\n\nEvidence:\n" + evidence_text
-        payload = call_llm_json(prompt, expected_key="claims", llm_client=self.llm_client)
+        payload = call_llm_json(prompt, expected_key="claims", llm_client=self.llm_client, role="claim_builder")
         self.last_raw_output = payload
         allowed_evidence_ids = {item.id for item in evidence}
 

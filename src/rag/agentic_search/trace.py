@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Callable
 from uuid import uuid4
 
 from .models import Claim, Evidence, FinalAnswer, VerifiedClaim
@@ -35,14 +35,26 @@ class PipelineTrace:
     raw_outputs: dict[str, Any] = field(default_factory=dict)
     events: list[dict[str, Any]] = field(default_factory=list)
     error: dict[str, str] | None = None
+    # Optional callback receiving every stage event (used for live progress, e.g. SSE).
+    listener: Callable[[dict[str, Any]], None] | None = field(default=None, repr=False, compare=False)
 
     @classmethod
     def create(cls, conversation_id: str, user_message_id: str, query: str) -> "PipelineTrace":
         return cls(new_id("run"), conversation_id, user_message_id, query)
 
-    def set_stage(self, stage: str) -> None:
+    def set_stage(self, stage: str, detail: str | None = None, **data: Any) -> None:
         self.stage = stage
-        self.events.append({"stage": stage, "created_at": utc_now()})
+        event: dict[str, Any] = {"stage": stage, "created_at": utc_now()}
+        if detail:
+            event["detail"] = detail
+        event.update(data)
+        self.events.append(event)
+        if self.listener is not None:
+            try:
+                self.listener(dict(event))
+            except Exception:
+                # Progress reporting must never break the pipeline.
+                pass
 
     def fail(self, exc: Exception) -> None:
         failed_stage = self.stage

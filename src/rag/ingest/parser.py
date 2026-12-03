@@ -1,5 +1,7 @@
+from io import BytesIO
 from pathlib import Path
 
+from docling.datamodel.base_models import DocumentStream
 from docling.document_converter import (
     DocumentConverter,
     PdfFormatOption,
@@ -8,6 +10,7 @@ from docling.datamodel.base_models import InputFormat
 from docling.datamodel.pipeline_options import PdfPipelineOptions
 
 from .base import ParserBase
+from .tpl_converter import tpl_file_to_markdown
 
 
 class DocumentParser(ParserBase):
@@ -34,6 +37,7 @@ class DocumentParser(ParserBase):
         self.parsers = {
             ".pdf": self._parse_pdf,
             ".docx": self._parse_docx,
+            ".tpl": self._parse_tpl,
         }
 
     def parseDocument(self, path):
@@ -58,6 +62,13 @@ class DocumentParser(ParserBase):
 
     def _parse_docx(self, path):
         result = self.converter.convert(path)
+        return result.document
+
+    def _parse_tpl(self, path):
+        # Docling has no .tpl support: render the JSON template as Markdown first.
+        markdown = tpl_file_to_markdown(path)
+        stream = DocumentStream(name=f"{Path(path).stem}.md", stream=BytesIO(markdown.encode("utf-8")))
+        result = self.converter.convert(stream)
         return result.document
 
     def _parse_generic(self, path):

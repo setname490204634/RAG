@@ -43,12 +43,22 @@ class ChatArchive:
             chats.append({
                 "chat_id": record["chat_id"],
                 "conversation_id": record["conversation_id"],
+                "title": record.get("title") or self._default_title(record),
                 "created_at": record["created_at"],
                 "updated_at": record["updated_at"],
                 "message_count": len(record.get("messages", [])),
                 "path": str(folder),
             })
         return sorted(chats, key=lambda item: int(item["chat_id"][4:]))
+
+    @staticmethod
+    def _default_title(record: dict[str, Any]) -> str:
+        first_user_message = next(
+            (item.get("content", "") for item in record.get("messages", []) if item.get("role") == "user"),
+            "",
+        )
+        title = " ".join(str(first_user_message).split())
+        return title[:48] + ("..." if len(title) > 48 else "") or "New conversation"
 
     def load_chat(self, chat: str | Path) -> dict[str, Any]:
         return self._read(self.resolve_chat(chat))
@@ -76,6 +86,13 @@ class ChatArchive:
         record.setdefault("pipeline_runs", []).append(snapshot)
         record["updated_at"] = utc_now()
         self._write(folder, record)
+
+    def rename(self, conversation_id: str, title: str) -> dict[str, Any]:
+        folder, record = self._for_conversation(conversation_id)
+        record["title"] = title
+        record["updated_at"] = utc_now()
+        self._write(folder, record)
+        return record
 
     def _next_chat_id(self) -> str:
         numbers = [int(item["chat_id"][4:]) for item in self.list_chats()]

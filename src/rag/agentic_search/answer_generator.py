@@ -5,6 +5,17 @@ from .llm_utils import call_llm_json
 from .models import Evidence, FinalAnswer, VerifiedClaim
 from .prompt_loader import load_prompt
 from ..utils.debug import debug_log
+from ..utils.language import language_name
+
+
+def language_instruction(language: str | None) -> str:
+    name = language_name(language)
+    if not name:
+        return ""
+    return (
+        f"\n\nIMPORTANT: Write the \"answer\" field strictly in {name}, "
+        f"even when some evidence is written in another language. Translate the facts you use into {name}."
+    )
 
 
 class AnswerGenerator:
@@ -18,6 +29,7 @@ class AnswerGenerator:
         question: str,
         verified_claims: list[VerifiedClaim],
         evidence: list[Evidence],
+        language: str | None = None,
     ) -> FinalAnswer:
         if not verified_claims:
             return FinalAnswer(answer="The question cannot be answered reliably based on the available documents.", claim_ids=[], evidence_ids=[], sources=[])
@@ -31,7 +43,8 @@ class AnswerGenerator:
             f"[{item.id}] {item.text} | filename={item.filename!r} | page={item.page!r} | heading={item.heading!r} | section={item.section!r}"
             for item in evidence
         )
-        payload = call_llm_json(prompt, expected_key="answer", llm_client=self.llm_client)
+        prompt += language_instruction(language)
+        payload = call_llm_json(prompt, expected_key="answer", llm_client=self.llm_client, role="answer")
         self.last_raw_output = payload
         _validate_answer_payload(payload, {item.claim.id for item in verified_claims}, set(evidence_by_id))
 
@@ -57,7 +70,7 @@ class AnswerGenerator:
         debug_log("agentic", "VERIFIED CLAIMS -> FINAL ANSWER", {"claim_ids": answer.claim_ids, "evidence_ids": answer.evidence_ids})
         return answer
 
-    def generate_from_evidence(self, question: str, evidence: list[Evidence]) -> FinalAnswer:
+    def generate_from_evidence(self, question: str, evidence: list[Evidence], language: str | None = None) -> FinalAnswer:
         if not evidence:
             return FinalAnswer(answer="The question cannot be answered reliably based on the available documents.")
 
@@ -67,7 +80,8 @@ class AnswerGenerator:
             f"[{item.id}] {item.text} | filename={item.filename!r} | page={item.page!r} | heading={item.heading!r} | section={item.section!r}"
             for item in evidence
         )
-        payload = call_llm_json(prompt, expected_key="answer", llm_client=self.llm_client)
+        prompt += language_instruction(language)
+        payload = call_llm_json(prompt, expected_key="answer", llm_client=self.llm_client, role="answer")
         self.last_raw_output = payload
         _validate_answer_payload(payload, set(), set(evidence_by_id))
         evidence_ids = [str(item) for item in payload.get("evidence_ids", []) if str(item) in evidence_by_id]

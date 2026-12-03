@@ -35,6 +35,7 @@ def test_search_documents_returns_expected_fields(monkeypatch):
             "source": "rapport.pdf",
             "page": 7,
             "heading": "Section 1",
+            "section": None,
             "score": 0.91,
         }
     ]

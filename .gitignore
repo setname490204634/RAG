@@ -225,3 +225,8 @@ myliltester.py
 
 # data
 /documents
+/documentsStorage
+
+# frontend
+node_modules/
+*.tsbuildinfo

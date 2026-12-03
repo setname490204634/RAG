@@ -14,8 +14,8 @@ class ResearchPlanner:
 
     def plan(self, question: str, conversation: list[ChatMessage] | None = None) -> ResearchPlan:
         context = (conversation or [])
-        prompt = load_prompt("research_planner") + "\n\n" + "User question:\n" + question + "\n\n" + "Context:\n" + "\n".join(f"{item.role}: {item.content}" for item in context[:10])
-        payload = call_llm_json(prompt, expected_key="queries", llm_client=self.llm_client)
+        prompt = load_prompt("research_planner") + "\n\n" + "User question:\n" + question + "\n\n" + "Context:\n" + "\n".join(f"{item.role}: {item.content}" for item in context[-10:])
+        payload = call_llm_json(prompt, expected_key="queries", llm_client=self.llm_client, role="planner")
 
         queries = []
         for item in payload.get("queries", [])[: self.config.max_research_queries]:

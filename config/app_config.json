@@ -13,7 +13,8 @@
       },
       "search": {
         "limit": 5,
-        "retrieval_limit": 20
+        "retrieval_limit": 20,
+        "max_chunks_per_file": 2
       },
       "embedder": {
         "model_name": "BAAI/bge-m3"
@@ -24,6 +25,38 @@
       },
       "ingest": {
         "collection_name": "rag-local"
+      },
+      "llm": {
+        "server_path": "C:/llama.cpp/llama-server.exe",
+        "model_path": "C:/Users/Jakub/.cache/huggingface/hub/models--Qwen--Qwen3-8B-GGUF/snapshots/7c41481f57cb95916b40956ab2f0b139b296d974/Qwen3-8B-Q8_0.gguf",
+        "host": "127.0.0.1",
+        "port": 8080,
+        "context_size": 16384,
+        "gpu_layers": "all",
+        "extra_args": [
+          "-fa",
+          "on",
+          "-ctk",
+          "q8_0",
+          "-ctv",
+          "q8_0"
+        ],
+        "startup_timeout": 180,
+        "temperature": 0.2,
+        "json_mode": true,
+        "no_thinking_roles": [
+          "router",
+          "verification_router",
+          "planner",
+          "claim_builder",
+          "claim_verifier"
+        ]
+      },
+      "agentic": {
+        "results_per_query": 5,
+        "verification_retrieval_limit": 5,
+        "max_evidence_chars": 24000,
+        "prefer_question_language": true
       },
       "debug": {
         "enabled": true,
@@ -47,7 +80,8 @@
       },
       "search": {
         "limit": 5,
-        "retrieval_limit": 20
+        "retrieval_limit": 20,
+        "max_chunks_per_file": 2
       },
       "embedder": {
         "model_name": "BAAI/bge-m3"
@@ -58,6 +92,38 @@
       },
       "ingest": {
         "collection_name": "rag-docker"
+      },
+      "llm": {
+        "server_path": "C:/llama.cpp/llama-server.exe",
+        "model_path": "C:/Users/Jakub/.cache/huggingface/hub/models--Qwen--Qwen3-8B-GGUF/snapshots/7c41481f57cb95916b40956ab2f0b139b296d974/Qwen3-8B-Q8_0.gguf",
+        "host": "127.0.0.1",
+        "port": 8080,
+        "context_size": 16384,
+        "gpu_layers": "all",
+        "extra_args": [
+          "-fa",
+          "on",
+          "-ctk",
+          "q8_0",
+          "-ctv",
+          "q8_0"
+        ],
+        "startup_timeout": 180,
+        "temperature": 0.2,
+        "json_mode": true,
+        "no_thinking_roles": [
+          "router",
+          "verification_router",
+          "planner",
+          "claim_builder",
+          "claim_verifier"
+        ]
+      },
+      "agentic": {
+        "results_per_query": 5,
+        "verification_retrieval_limit": 5,
+        "max_evidence_chars": 24000,
+        "prefer_question_language": true
       },
       "debug": {
         "enabled": false,
@@ -81,7 +147,8 @@
       },
       "search": {
         "limit": 3,
-        "retrieval_limit": 12
+        "retrieval_limit": 12,
+        "max_chunks_per_file": 2
       },
       "embedder": {
         "model_name": "BAAI/bge-m3"
@@ -92,6 +159,38 @@
       },
       "ingest": {
         "collection_name": "rag-dev"
+      },
+      "llm": {
+        "server_path": "C:/llama.cpp/llama-server.exe",
+        "model_path": "C:/Users/Jakub/.cache/huggingface/hub/models--Qwen--Qwen3-8B-GGUF/snapshots/7c41481f57cb95916b40956ab2f0b139b296d974/Qwen3-8B-Q8_0.gguf",
+        "host": "127.0.0.1",
+        "port": 8080,
+        "context_size": 16384,
+        "gpu_layers": "all",
+        "extra_args": [
+          "-fa",
+          "on",
+          "-ctk",
+          "q8_0",
+          "-ctv",
+          "q8_0"
+        ],
+        "startup_timeout": 180,
+        "temperature": 0.2,
+        "json_mode": true,
+        "no_thinking_roles": [
+          "router",
+          "verification_router",
+          "planner",
+          "claim_builder",
+          "claim_verifier"
+        ]
+      },
+      "agentic": {
+        "results_per_query": 5,
+        "verification_retrieval_limit": 5,
+        "max_evidence_chars": 24000,
+        "prefer_question_language": true
       },
       "debug": {
         "enabled": true,
